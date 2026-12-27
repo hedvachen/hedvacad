@@ -49,7 +49,7 @@ function rooms3(){if(!V.group)return;V.scene.remove(V.group);V.group.traverse(o=
   for(const side of Object.keys(S)){const L=line(r,side),t=5,c=side==='top'||side==='left'?L.c-t:L.c;
    const wm=wet?new THREE.MeshStandardMaterial({map:canvasTex(tiles('#e4e7e6','#b9bdbc'),L.len/160,roomH(r)/160),roughness:.3}):null;
    const seg=(s,len,z,hh)=>{if(len<=0||hh<=0)return;const m=()=>wm?wm.clone():mat(S0.wall);const P=(a,b,cc,m2)=>hz(side)?box(L.a+a,c,cc,b,m2,t,m()):box(c,L.a+a,cc,t,m2,b,m());P(s,len,z,hh);if(!walk&&z+hh>=h-1)hz(side)?box(L.a+s,c,h,len,1.5,t,0x222222):box(c,L.a+s,h,t,1.5,len,0x222222)};
-   let at=0;for(const o of opensOn(i,side).sort((a,b)=>a.pos-b.pos)){const s=Math.max(at,o.pos),e=Math.min(L.len,o.pos+o.width);if(e<=s)continue;seg(at,s-at,0,h);seg(s,e-s,0,o.sill);seg(s,e-s,o.sill+o.height,h-o.sill-o.height);at=e}
+   let at=0;for(const o of [...opensOn(i,side),...opensOn(i,side,(D.demolish||[]).map(x=>({...x,room:x.room+1})))].sort((a,b)=>a.pos-b.pos)){const s=Math.max(at,o.pos),e=Math.min(L.len,o.pos+o.width);if(e<=s)continue;seg(at,s-at,0,h);seg(s,e-s,0,o.sill);seg(s,e-s,o.sill+o.height,h-o.sill-o.height);at=e}
    seg(at,L.len-at,0,h)}
   if(walk){const ce=add(new THREE.PlaneGeometry(r.w,r.h),mat(0xffffff,{emissive:0x333333}),r.x+r.w/2,roomH(r),r.y+r.h/2);ce.rotation.x=Math.PI/2;ce.castShadow=false}
   decor(r,i)});
