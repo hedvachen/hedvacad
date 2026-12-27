@@ -28,7 +28,7 @@ function strip(i,side,a,b,t){const c=line(D.rooms[i],side).c,o=OUT[side]<0?c-t:c
 const rect=(q,fill,extra='')=>`<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" fill="${fill}" ${extra}/>`;
 function outer(){let[x0,y0,x1,y1]=bounds();D.rooms.forEach((r,i)=>{for(const side of Object.keys(S))for(const s of segments(i,side))if(s.j<0){const c=line(r,side).c+OUT[side]*s.t;if(side==='left')x0=Math.min(x0,c);if(side==='right')x1=Math.max(x1,c);if(side==='top')y0=Math.min(y0,c);if(side==='bottom')y1=Math.max(y1,c)}});return[x0,y0,x1,y1]}
 const pats=f=>{const p=(id,bg,body)=>`<pattern id="p-${id}" patternUnits="userSpaceOnUse" width="${f*.6}" height="${f*.6}"><rect width="${f*.6}" height="${f*.6}" fill="${bg}"/>${body}</pattern>`,d=c=>`<path d="M0 ${f*.6}L${f*.6} 0" stroke="${c}" stroke-width="${f*.09}"/>`,dot=c=>`<circle cx="${f*.3}" cy="${f*.3}" r="${f*.1}" fill="${c}"/>`;
- return'<defs>'+p('ext','#d5d5d5',d('#222')+`<path d="M0 0L${f*.6} ${f*.6}" stroke="#222" stroke-width="${f*.05}"/>`)+p('blk','#fff',d('#222'))+p('gyp','#fff',dot('#333'))+p('conc','#333','')+p('newblk','#fbdcd3',d(RED))+p('newgyp','#fbdcd3',dot(RED))+p('dem','#ffd400','')+'</defs>'};
+ return'<defs>'+p('ext','#d5d5d5',d('#222')+`<path d="M0 0L${f*.6} ${f*.6}" stroke="#222" stroke-width="${f*.05}"/>`)+p('blk','#fff',d('#222'))+p('gyp','#fff',dot('#333'))+p('conc','#333','')+p('newblk','#fbdcd3',d(RED))+p('newgyp','#fbdcd3',dot(RED))+p('dem','#6f6f6f','')+'</defs>'};
 const swatch=m=>`<svg viewBox="0 0 48 20" class="sw">${pats(14)}<rect x="1" y="1" width="46" height="18" fill="url(#p-${m})" stroke="#111"/></svg>`;
 /* ---------- drawings ---------- */
 function bounds(){const xs=D.rooms.flatMap(r=>[r.x,r.x+r.w]),ys=D.rooms.flatMap(r=>[r.y,r.y+r.h]);return[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}
@@ -58,6 +58,11 @@ const uk=o=>'UK '+o.sill+' / OK '+(o.sill+o.height);
 const code=o=>(o.id[0]==='W'?'AL':'D')+o.id.slice(1);
 function tag(x,y,o,f,lines=true){const R=f*1.25,al=o.id[0]==='W',p=al?`<path d="M${x} ${y-R}L${x+R*1.05} ${y-R*.25}L${x+R*.65} ${y+R*.85}H${x-R*.65}L${x-R*1.05} ${y-R*.25}Z" fill="#fff" stroke="#111" stroke-width="${f*.1}"/>`:`<circle cx="${x}" cy="${y}" r="${R}" fill="#fff" stroke="#111" stroke-width="${f*.1}"/>`;
  return p+txt(x,y+f*.33,code(o),f*.9,'#111',false,700)+(lines?txt(x,y+R+f*.9,o.width+'/'+o.height,f*.85,RED,false,700)+txt(x,y+R+f*1.9,uk(o),f*.8,RED):'')}
+/* strip-out works the client marked: per room, and existing openings to remove */
+const STRIP={floor:'ריצוף ופנלים',tiles:'חיפוי קרמיקה',san:'כלים סניטריים',kit:'מטבח קיים'};
+const stripOf=i=>Object.keys(STRIP).filter(k=>(D.strip||[])[i]?.[k]);
+const opsOut=()=>D.openings.filter(o=>o.remove);
+const hasDemo=()=>!!((D.demolish||[]).length||opsOut().length||D.rooms.some((r,i)=>stripOf(i).length));
 /* mode: exist | walls | demolish | floor | points | ceil | preview */
 function plan({pts=[],mode='walls',cuts=false}={}){const[x0,y0,x1,y1]=outer();
  let sc=50,f,M,W,Hh;for(sc of[50,75,100,150,200]){f=sc*.24;M=f*9;W=x1-x0+M*2+f*38;Hh=y1-y0+M*2;if(W*10/sc<=316&&Hh*10/sc<=262)break}
@@ -66,8 +71,9 @@ function plan({pts=[],mode='walls',cuts=false}={}){const[x0,y0,x1,y1]=outer();
  D.rooms.forEach((r,i)=>{for(const side of Object.keys(S)){const L=line(r,side);for(const s of segments(i,side)){const e=s.j<0?s.t:0,a=s.a===L.a?s.a-e:s.a,b=s.b===L.a+L.len?s.b+e:s.b;g+=rect(strip(i,side,a,b,s.t),`url(#p-${s.m})`,`stroke="#111" stroke-width="${f*.14}"`)}}});
  g+=D.rooms.map(r=>rect([r.x,r.y,r.w,r.h],'#fff',`stroke="#111" stroke-width="${f*.1}"`)).join('');
  const demo=mode==='exist'?[]:D.demolish||[];
+ if(mode==='demolish')D.rooms.forEach((r,i)=>{if(stripOf(i).includes('floor'))g+=rect([r.x,r.y,r.w,r.h],'#ececec',`stroke="#111" stroke-width="${f*.1}"`)});
  for(const d of demo){const r=D.rooms[d.room];if(!r)continue;const L=line(r,d.side),a=L.a+d.from,b=a+d.len,t=wallAt(d.room,d.side,(a+b)/2).t,into=-OUT[d.side];
-  if(mode==='demolish'){g+=rect(strip(d.room,d.side,a,b,t),'url(#p-dem)',`stroke="#111" stroke-width="${f*.14}" stroke-dasharray="${f*.5} ${f*.3}"`)+chain(hz(d.side)?'x':'y',L.c+into*f*2,[L.a,a,b,L.a+L.len],f,'#8a6d00')}
+  if(mode==='demolish'){g+=rect(strip(d.room,d.side,a,b,t),'url(#p-dem)',`stroke="#111" stroke-width="${f*.14}" stroke-dasharray="${f*.5} ${f*.3}"`)+chain(hz(d.side)?'x':'y',L.c+into*f*4.4,[L.a,a,b,L.a+L.len],f,'#8a6d00')}
   else g+=rect(strip(d.room,d.side,a,b,t),'#fff')}
  /* openings */
  for(const o of D.openings){const r=D.rooms[o.room-1];if(!r)continue;const L=line(r,o.side),s=L.a+o.pos,h=hz(o.side),into=-OUT[o.side],t=wallAt(o.room-1,o.side,s+o.width/2).t;
@@ -75,6 +81,7 @@ function plan({pts=[],mode='walls',cuts=false}={}){const[x0,y0,x1,y1]=outer();
   g+=rect(strip(o.room-1,o.side,s,s+o.width,t),'#fff')+ln(`M${P(s,0)}L${P(s,-t)}M${P(s+o.width,0)}L${P(s+o.width,-t)}`,.14);
   g+=o.id[0]==='W'?ln(`M${P(s,0)}L${P(s+o.width,0)}M${P(s,-t/2)}L${P(s+o.width,-t/2)}M${P(s,-t)}L${P(s+o.width,-t)}`)
    :ln(`M${P(s,0)}L${P(s,o.width)}`,.28)+`<path d="M${P(s,o.width)}Q${P(s+o.width,o.width)} ${P(s+o.width,0)}" stroke="#777" stroke-width="${f*.1}" fill="none" stroke-dasharray="${f*.5} ${f*.3}"/>`;
+  if(mode==='demolish'&&o.remove){const q=strip(o.room-1,o.side,s,s+o.width,t),dash=`stroke="${RED}" stroke-width="${f*.2}" stroke-dasharray="${f*.6} ${f*.35}"`;g+=rect(q,'none',dash)+`<path d="M${q[0]} ${q[1]}l${q[2]} ${q[3]}M${q[0]+q[2]} ${q[1]}l${-q[2]} ${q[3]}" ${dash} fill="none"/>`+(o.id[0]==='D'?`<path d="M${P(s,0)}L${P(s,o.width)}" ${dash} fill="none"/>`:'')}
   if(mode==='walls'||mode==='demolish'||mode==='exist'){const mid=s+o.width/2,v=f*(h?(into>0?3.6:5.6):6.4)*into;tags+=h?tag(mid,L.c+v,o,f):tag(L.c+v,mid-f,o,f)}}
  if(['walls','floor','points','preview','furn','ac'].includes(mode))for(const u of D.units)g+=unitPlan(u,f,mode==='walls'&&!['wc','vanity','bath'].includes(u.type));
  if(mode==='furn')for(const it of furniture())g+=furnDraw(it,f);
@@ -88,7 +95,7 @@ function plan({pts=[],mode='walls',cuts=false}={}){const[x0,y0,x1,y1]=outer();
   if(mode==='ceil'){g+=`<rect x="${cx-f*3}" y="${cy+f*.5}" width="${f*6}" height="${f*1.5}" rx="${f*.7}" fill="#fff" stroke="${BLUE}" stroke-width="${f*.1}"/>`+txt(cx,cy+f*1.6,'H=+'+(roomH(r)/100).toFixed(2),f,BLUE);if(roomH(r)<H())g+=rect([r.x+8,r.y+8,r.w-16,r.h-16],'none',`stroke="${BLUE}" stroke-width="${f*.2}" stroke-dasharray="${f} ${f*.6}"`)+txt(cx,cy+f*2.8,'הנמכה '+(H()-roomH(r))+' ס״מ',f,BLUE)}
   else g+=txt(cx,cy+f*1.4,'שטח '+(r.w*r.h/1e4).toFixed(2)+' מ״ר · ±0.00',f*.9,'#444');
   if(mode==='walls'||mode==='demolish'||mode==='exist')g+=chain('x',r.y+r.h*(r.w<260?.14:.8),[r.x,r.x+r.w],f)+chain('y',r.x+r.w*.3,[r.y,r.y+r.h],f);
-  if(mode==='walls'||mode==='exist')for(const side of Object.keys(S)){const L=line(r,side),ops=opensOn(i,side);if(ops.length)g+=chain(hz(side)?'x':'y',L.c-OUT[side]*f*1.6,[L.a,L.a+L.len,...ops.flatMap(o=>[L.a+Math.max(0,o.pos),L.a+Math.min(L.len,o.pos+o.width)])],f*.9)}});
+  if(mode==='walls'||mode==='exist'||mode==='demolish')for(const side of Object.keys(S)){const L=line(r,side),ops=opensOn(i,side);if(ops.length)g+=chain(hz(side)?'x':'y',L.c-OUT[side]*f*1.6,[L.a,L.a+L.len,...ops.flatMap(o=>[L.a+Math.max(0,o.pos),L.a+Math.min(L.len,o.pos+o.width)])],f*.9)}});
  if(mode==='points'){const by={};for(const q of[...pts.filter(q=>!WATER.includes(q.type)&&q.type!=='build'),...fixtures(pts)]){const w=q.w||sideOf(q);if(!w)continue;(by[w.i+w.side]??={...w,list:[]}).list.push(q.w?q.along:w.along)}
   for(const w of Object.values(by)){const L=line(D.rooms[w.i],w.side);g+=chain(hz(w.side)?'x':'y',L.c-OUT[w.side]*f*2.4,[L.a,L.a+L.len,...w.list],f*.9,RED)}}
  if(mode==='ceil')D.rooms.forEach((r,i)=>{const l=pts.filter(q=>q.type==='light'&&roomAt(q)===i);if(!l.length)return;const row=r.w>=r.h;
@@ -154,6 +161,8 @@ function planNotes(mode,pts){const out=[],add=(x,y,...t)=>out.push({x,y,t});
  if(mode==='walls'){for(const q of pts)if(q.type==='build')add((q.x+q.x2)/2,q.y+(q.y2-q.y)*.3,'בנייה חדשה '+q.id,(MAT[q.mat]||'')+' · '+(q.t||10)+' ס״מ','אורך '+Math.round(Math.hypot(q.x2-q.x,q.y2-q.y))+' ס״מ');
   for(const u of D.units){if(u.type==='upper')continue;const q=unitRect(u);add(q[0]+q[2]/2,q[1]+q[3]/2,UT[u.type],u.width+'×'+u.depth+' · לבחירת המזמין')}}
  if(mode==='demolish')for(const d of D.demolish||[]){const r=D.rooms[d.room];if(!r)continue;const L=line(r,d.side),m=L.a+d.from+d.len/2,c=L.c+OUT[d.side]*wallAt(d.room,d.side,m).t/2;add(hz(d.side)?m:c,hz(d.side)?c:m,'קטע להריסה','אורך '+d.len+' ס״מ','קיר נושא: באישור קונסטרוקטור בלבד','לנתק חשמל ומים לפני הריסה')}
+ if(mode==='demolish')D.rooms.forEach((r,i)=>{const l=stripOf(i);if(l.length)add(r.x+r.w*.72,r.y+r.h*.3,r.name+' – לפירוק ופינוי',...l.map(k=>'• '+STRIP[k]))});
+ if(mode==='demolish')for(const o of opsOut()){const r=D.rooms[o.room-1];if(!r)continue;const L=line(r,o.side),m=L.a+o.pos+o.width*.75;add(hz(o.side)?m:L.c,hz(o.side)?L.c:m,...(o.id[0]==='W'?['חלון '+code(o)+' לפירוק','על כל רכיביו · '+o.width+'/'+o.height,uk(o)]:['דלת '+code(o)+' לפירוק','כולל משקוף · '+o.width+'/'+o.height]))}
  if(mode==='floor')D.rooms.forEach((r,i)=>{const t=tileOf(r);add(...at(i,.3,.35),t.name+' '+t.s+'×'+t.s,(r.w*r.h/1e4).toFixed(1)+' מ״ר + 10% פחת','גוון לבחירת המזמין');add(r.x+8,r.y+14,'תחילת ריצוף – '+r.name);if(t.wet)add(...at(i,.75,.75),'שיפוע לניקוז','איטום לפי תקן ומפרט היועץ')});
  if(mode==='ceil')D.rooms.forEach((r,i)=>{const n=pts.filter(q=>q.type==='light'&&roomAt(q)===i),rh=roomH(r);add(...at(i,.7,.25),r.name,rh<H()?'הנמכת גבס '+(H()-rh)+' ס״מ':'תקרה קיימת, טיח וצבע','גובה סופי +'+(rh/100).toFixed(2));if(n.length)add(n[0].x,n[0].y,'גוף תאורה · מעגל '+(i+1),n.length+' יח׳, דגם לבחירת המזמין');for(const k of pts.filter(q=>q.type==='sw'&&roomAt(q)===i))add(k.x,k.y,'מפסק למעגל '+(i+1),'h='+k.z)});
  if(mode==='points'){const g={};for(const q of pts){if(q.type==='build'||q.type==='light')continue;const w=sideOf(q),water=WATER.includes(q.type),k=w?w.i+w.side+(water?Math.round(w.along/120):''):q.id;(g[k]??={x:q.x,y:q.y,i:w?w.i:roomAt(q),side:w&&w.side,water,l:[]}).l.push(q)}
@@ -318,7 +327,9 @@ function fittings(){const g={};for(const u of D.units){const k=[UT[u.type],D.roo
  for(const a of acUnits())rows.push(['מזגן עילי',D.rooms[a.i].name,'לפי חישוב תפוקה',1,'הצעה']);
  return rows.map((r,i)=>[i+1,...r,'☐'])}
 function boq(){const n=t=>D.points.filter(q=>q.type===t).length,sum=a=>a.reduce((s,v)=>s+v,0),wet=D.rooms.map((r,i)=>({r,i,w:tileOf(r).wet}));
- const items=[['פירוק והריסה','הריסת קיר ופינוי','מ״ר',area(sum((D.demolish||[]).map(d=>d.len*H())))],['בנייה','קיר חדש (בלוק / גבס)','מ״ר',area(sum(D.points.filter(q=>q.type==='build').map(q=>Math.hypot(q.x2-q.x,q.y2-q.y)*H())))],
+ const items=[['פירוק והריסה','הריסת קיר ופינוי','מ״ר',area(sum((D.demolish||[]).map(d=>d.len*H())))],['פירוק והריסה','פירוק ריצוף ופנלים','מ״ר',area(sum(D.rooms.map((r,i)=>stripOf(i).includes('floor')?r.w*r.h:0)))],['פירוק והריסה','פירוק חיפוי קרמיקה','מ״ר',area(sum(D.rooms.map((r,i)=>stripOf(i).includes('tiles')?wallNet(i):0)))],
+  ['פירוק והריסה','פירוק כלים סניטריים (לפי חדר)','קומפ׳',D.rooms.filter((r,i)=>stripOf(i).includes('san')).length],['פירוק והריסה','פירוק מטבח קיים','קומפ׳',D.rooms.filter((r,i)=>stripOf(i).includes('kit')).length],['פירוק והריסה','פירוק דלתות וחלונות','יח׳',opsOut().length],
+  ['בנייה','קיר חדש (בלוק / גבס)','מ״ר',area(sum(D.points.filter(q=>q.type==='build').map(q=>Math.hypot(q.x2-q.x,q.y2-q.y)*H())))],
   ['איטום','איטום רצפה וקירות בחדרים רטובים (עד 20 ס״מ)','מ״ר',area(sum(wet.filter(x=>x.w).map(({r})=>r.w*r.h+2*(r.w+r.h)*20)))],
   ['ריצוף','אריחי F1 כולל 10% פחת','מ״ר',area(sum(wet.filter(x=>!x.w).map(({r})=>r.w*r.h*1.1)))],['ריצוף','אריחי F2 נגד החלקה כולל 10% פחת','מ״ר',area(sum(wet.filter(x=>x.w).map(({r})=>r.w*r.h*1.1)))],
   ['חיפוי','קרמיקה W2 כולל 10% פחת','מ״ר',area(sum(wet.filter(x=>x.w).map(({i})=>wallNet(i)*1.1)))],['צבע','קירות W1','מ״ר',area(sum(wet.filter(x=>!x.w).map(({i})=>wallNet(i))))],
@@ -353,6 +364,8 @@ const TRADE={demo:['ניתוק מים, חשמל וגז לפני תחילת הפ�
  ceil:['המספר ליד גוף תאורה הוא מעגל ההדלקה (לפי חדר).','סוג הגופים לבחירת המזמין. לתאם עם מיזוג אוויר לפני סגירת תקרה.'],
  elect:['ביצוע על ידי חשמלאי מוסמך, לפי חוק החשמל והתקנות.','המידות לאורך הקיר הן למרכז האביזר.'],
  inst:['המידה היא למרכז הניקוז. מים קרים וחמים 10 ס״מ מכל צד.','בדיקת לחץ ואטימות לפני כיסוי הצנרת.']};
+const demoKey=()=>{const all=[...new Set(D.rooms.flatMap((r,i)=>stripOf(i)))],work=[...all.map(k=>'פירוק ופינוי '+STRIP[k]),...(opsOut().some(o=>o.id[0]==='D')?['פירוק ופינוי דלתות ומשקופים']:[]),...(opsOut().some(o=>o.id[0]==='W')?['פירוק ופינוי חלונות על כל רכיביהם']:[])];
+ return(opsOut().length?`<div class="k"><svg viewBox="0 0 48 20" class="sw"><path d="M1 1h46v18h-46zM1 1l46 18M47 1L1 19" fill="none" stroke="${RED}" stroke-width="1.5" stroke-dasharray="4 3"/></svg> לפירוק</div>`:'')+(work.length?'<h4>עבודות פירוק</h4><ul>'+work.map(w=>`<li>${w}</li>`).join('')+'</ul>':'')};
 const wallKey=ms=>ms.length?'<h4>מקרא קירות</h4>'+ms.map(m=>`<div class="k">${swatch(m)} ${MAT[m]}</div>`).join(''):'';
 const symKey=l=>l.length?'<h4>מקרא סימונים</h4>'+[...new Set(l.map(q=>q.type))].map(t=>`<div class="k"><svg viewBox="-13 -12 30 24" class="sw">${(SYM[t]||SYM.sock)(0,0,9)}</svg> ${PT[t]} × ${l.filter(q=>q.type===t).length}</div>`).join(''):'';
 const tagKey='<div class="k"><svg viewBox="-20 -18 40 36" class="sw">'+tag(0,0,{id:'W',width:0,height:0,sill:0},12,false)+'</svg> אלומיניום – ראו רשימה</div><div class="k"><svg viewBox="-20 -18 40 36" class="sw">'+tag(0,0,{id:'D',width:0,height:0,sill:0},12,false)+'</svg> דלת – ראו רשימה</div>';
@@ -381,9 +394,9 @@ function makeSheets(){
  const date=new Date().toLocaleDateString('he-IL'),pts=ts=>D.points.filter(q=>ts.includes(q.type));
  const b=pts(['build']),el=pts(['sock','sw','com']),ce=pts(['light','sw']),w=pts(['cold','hot','drain']),list=[];
  const add=(id,t,body,side='',notes=[])=>list.push({id,t,body,side,notes});
- const dem=(D.demolish||[]).length,walls=wallKey(usedMats()),img=shots3();
+ const dem=hasDemo(),walls=wallKey(usedMats()),img=shots3();
  add('EX_0','תוכנית מצב קיים',plan({mode:'exist'}),wallKey(oldMats())+tagKey);
- if(dem)add('DEMO_0','תוכנית הריסה',plan({mode:'demolish'}),wallKey([...oldMats(),'dem']),TRADE.demo);
+ if(dem)add('DEMO_0','תוכנית הריסה',plan({mode:'demolish',cuts:true}),wallKey([...oldMats(),...((D.demolish||[]).length?['dem']:[])])+demoKey(),TRADE.demo);
  add('CONS_0','תוכנית בינוי',plan({pts:b,cuts:true}),walls+tagKey,TRADE.cons);
  add('FURN_0','תוכנית ריהוט (הצעה)',plan({mode:'furn'}),wallKey(usedMats()),['הריהוט הוא הצעה להמחשת העמדה ומעברים, אינו חלק מביצוע הקבלן.','לוודא מידות לפני רכישה.']);
  add('FF_0','תוכנית ריצוף',plan({mode:'floor'}),floorTable(),TRADE.floor);
