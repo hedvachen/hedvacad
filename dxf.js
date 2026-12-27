@@ -1,7 +1,7 @@
 /* DXF (R12) export of the drawing sheets. Model space at real size, 1 unit = 1 cm.
    Walks the SVG drawings in painter order; opaque rectangles hide what was drawn before them, as on screen. */
 'use strict';
-const DXF_LAYERS={WALLS:7,HATCH:8,DIMS:1,NOTES:3,TEXT:7,LINES:7,SHEETS:5};
+const DXF_LAYERS={WALLS:7,HATCH:8,DIMS:1,NOTES:3,TEXT:7,LINES:7,SHEETS:5,DEMO:2};
 const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
 const app=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
 function pathLines(d){const out=[],t=d.match(/[a-df-zA-DF-Z]|-?(?:\d*\.\d+|\d+\.?)(?:e-?\d+)?/g)||[];let i=0,c='',x=0,y=0,sx=0,sy=0,cur=null;
@@ -27,15 +27,15 @@ function collect(svg){const items=[];
   let M=m;const tr=e.transform&&e.transform.baseVal.consolidate();if(tr){const k=tr.matrix;M=mul(m,[k.a,k.b,k.c,k.d,k.e,k.f])}
   const at=a=>e.getAttribute(a),num=a=>+at(a)||0,st={stroke:at('stroke')??inh.stroke,fill:at('fill')??inh.fill,dir:at('direction')??inh.dir};
   if(tag==='g'||tag==='a'){walk(e,M,st);continue}
-  const layer=st.stroke==='#b00000'||st.fill==='#b00000'?'DIMS':st.stroke==='#0a6b2a'||st.fill==='#0a6b2a'?'NOTES':'LINES';
+  const layer=st.stroke==='#b38f00'?'DEMO':st.stroke==='#b00000'||st.fill==='#b00000'?'DIMS':st.stroke==='#0a6b2a'||st.fill==='#0a6b2a'?'NOTES':'LINES';
   const seg=(p,q,l=layer)=>{const a=app(M,...p),b=app(M,...q);items.push({k:'L',l,s:[a[0],a[1],b[0],b[1]]})},poly=(pts,l)=>{for(let i=1;i<pts.length;i++)seg(pts[i-1],pts[i],l)};
   const stroked=st.stroke&&st.stroke!=='none';
   if(tag==='rect'){const x=num('x'),y=num('y'),w=num('width'),h=num('height');if(w<=0||h<=0)continue;const fill=st.fill,opaque=fill!=='none';
    const c=[app(M,x,y),app(M,x+w,y+h)],box=[Math.min(c[0][0],c[1][0]),Math.min(c[0][1],c[1][1]),Math.max(c[0][0],c[1][0]),Math.max(c[0][1],c[1][1])];
    if(opaque)items.push({k:'M',box});
    const pat=/url\(#p-(\w+)\)/.exec(fill||'');
-   if(pat){const gap=pat[1]==='gyp'||pat[1]==='newgyp'?14:8,[l,t,r,b]=box;for(let s=l+t+gap;s<r+b;s+=gap){const a=Math.max(l,s-b),z=Math.min(r,s-t);if(z>a)items.push({k:'L',l:'HATCH',s:[a,s-a,z,s-z]})}}
-   if(stroked||pat)poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]],pat?'WALLS':layer)}
+   if(pat){const gap=pat[1]==='gyp'||pat[1]==='newgyp'?14:8,[l,t,r,b]=box;for(let s=l+t+gap;s<r+b;s+=gap){const a=Math.max(l,s-b),z=Math.min(r,s-t);if(z>a)items.push({k:'L',l:pat[1].startsWith('dem')?'DEMO':'HATCH',s:[a,s-a,z,s-z]})}}
+   if(stroked||pat)poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]],pat?(pat[1].startsWith('dem')?'DEMO':'WALLS'):layer)}
   else if(tag==='line'){if(stroked)seg([num('x1'),num('y1')],[num('x2'),num('y2')])}
   else if(tag==='path'){if(stroked||st.fill!=='none')for(const p of pathLines(at('d')||''))poly(p)}
   else if(tag==='polygon'||tag==='polyline'){const v=(at('points')||'').trim().split(/[\s,]+/).map(Number),p=[];for(let i=0;i+1<v.length;i+=2)p.push([v[i],v[i+1]]);if(tag==='polygon'&&p.length)p.push(p[0]);poly(p)}

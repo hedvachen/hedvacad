@@ -28,7 +28,7 @@ function strip(i,side,a,b,t){const c=line(D.rooms[i],side).c,o=OUT[side]<0?c-t:c
 const rect=(q,fill,extra='')=>`<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" fill="${fill}" ${extra}/>`;
 function outer(){let[x0,y0,x1,y1]=bounds();D.rooms.forEach((r,i)=>{for(const side of Object.keys(S))for(const s of segments(i,side))if(s.j<0){const c=line(r,side).c+OUT[side]*s.t;if(side==='left')x0=Math.min(x0,c);if(side==='right')x1=Math.max(x1,c);if(side==='top')y0=Math.min(y0,c);if(side==='bottom')y1=Math.max(y1,c)}});return[x0,y0,x1,y1]}
 const pats=f=>{const p=(id,bg,body)=>`<pattern id="p-${id}" patternUnits="userSpaceOnUse" width="${f*.6}" height="${f*.6}"><rect width="${f*.6}" height="${f*.6}" fill="${bg}"/>${body}</pattern>`,d=c=>`<path d="M0 ${f*.6}L${f*.6} 0" stroke="${c}" stroke-width="${f*.09}"/>`,dot=c=>`<circle cx="${f*.3}" cy="${f*.3}" r="${f*.1}" fill="${c}"/>`;
- return'<defs>'+p('ext','#d5d5d5',d('#222')+`<path d="M0 0L${f*.6} ${f*.6}" stroke="#222" stroke-width="${f*.05}"/>`)+p('blk','#fff',d('#222'))+p('gyp','#fff',dot('#333'))+p('conc','#333','')+p('newblk','#fbdcd3',d(RED))+p('newgyp','#fbdcd3',dot(RED))+p('dem','#6f6f6f','')+'</defs>'};
+ return'<defs>'+p('ext','#d5d5d5',d('#222')+`<path d="M0 0L${f*.6} ${f*.6}" stroke="#222" stroke-width="${f*.05}"/>`)+p('blk','#fff',d('#222'))+p('gyp','#fff',dot('#333'))+p('conc','#333','')+p('newblk','#fbdcd3',d(RED))+p('newgyp','#fbdcd3',dot(RED))+p('dem','#ffd400','')+p('demfloor','#fff6b0',d('#d9a900'))+'</defs>'};
 const swatch=m=>`<svg viewBox="0 0 48 20" class="sw">${pats(14)}<rect x="1" y="1" width="46" height="18" fill="url(#p-${m})" stroke="#111"/></svg>`;
 /* ---------- drawings ---------- */
 function bounds(){const xs=D.rooms.flatMap(r=>[r.x,r.x+r.w]),ys=D.rooms.flatMap(r=>[r.y,r.y+r.h]);return[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}
@@ -58,6 +58,10 @@ const uk=o=>'UK '+o.sill+' / OK '+(o.sill+o.height);
 const code=o=>(o.id[0]==='W'?'AL':'D')+o.id.slice(1);
 function tag(x,y,o,f,lines=true){const R=f*1.25,al=o.id[0]==='W',p=al?`<path d="M${x} ${y-R}L${x+R*1.05} ${y-R*.25}L${x+R*.65} ${y+R*.85}H${x-R*.65}L${x-R*1.05} ${y-R*.25}Z" fill="#fff" stroke="#111" stroke-width="${f*.1}"/>`:`<circle cx="${x}" cy="${y}" r="${R}" fill="#fff" stroke="#111" stroke-width="${f*.1}"/>`;
  return p+txt(x,y+f*.33,code(o),f*.9,'#111',false,700)+(lines?txt(x,y+R+f*.9,o.width+'/'+o.height,f*.85,RED,false,700)+txt(x,y+R+f*1.9,uk(o),f*.8,RED):'')}
+/* hinge at the jamb nearer a corner, so the leaf opens against the side wall, unless the client chose otherwise */
+function hingeEnd(o){if(o.hinge==='start')return false;if(o.hinge==='end')return true;const len=line(D.rooms[o.room-1],o.side).len;return len-o.pos-o.width<o.pos}
+/* dashed triangle on a door front; its apex is on the hinge side */
+const swingMark=(x,y,y1,w,right)=>{const a=right?x+5:x+w-5,b=right?x+w-5:x+5;return`M${a} ${y}L${b} ${(y+y1)/2}L${a} ${y1}`};
 /* strip-out works the client marked: per room, and existing openings to remove */
 const STRIP={floor:'ריצוף ופנלים',tiles:'חיפוי קרמיקה',san:'כלים סניטריים',kit:'מטבח קיים'};
 const stripOf=i=>Object.keys(STRIP).filter(k=>(D.strip||[])[i]?.[k]);
@@ -71,20 +75,22 @@ function plan({pts=[],mode='walls',cuts=false}={}){const[x0,y0,x1,y1]=outer();
  D.rooms.forEach((r,i)=>{for(const side of Object.keys(S)){const L=line(r,side);for(const s of segments(i,side)){const e=s.j<0?s.t:0,a=s.a===L.a?s.a-e:s.a,b=s.b===L.a+L.len?s.b+e:s.b;g+=rect(strip(i,side,a,b,s.t),`url(#p-${s.m})`,`stroke="#111" stroke-width="${f*.14}"`)}}});
  g+=D.rooms.map(r=>rect([r.x,r.y,r.w,r.h],'#fff',`stroke="#111" stroke-width="${f*.1}"`)).join('');
  const demo=mode==='exist'?[]:D.demolish||[];
- if(mode==='demolish')D.rooms.forEach((r,i)=>{if(stripOf(i).includes('floor'))g+=rect([r.x,r.y,r.w,r.h],'#ececec',`stroke="#111" stroke-width="${f*.1}"`)});
+ if(mode==='demolish')D.rooms.forEach((r,i)=>{if(stripOf(i).includes('floor'))g+=rect([r.x,r.y,r.w,r.h],'url(#p-demfloor)',`stroke="#111" stroke-width="${f*.1}"`)});
  for(const d of demo){const r=D.rooms[d.room];if(!r)continue;const L=line(r,d.side),a=L.a+d.from,b=a+d.len,t=wallAt(d.room,d.side,(a+b)/2).t,into=-OUT[d.side];
   if(mode==='demolish'){g+=rect(strip(d.room,d.side,a,b,t),'url(#p-dem)',`stroke="#111" stroke-width="${f*.14}" stroke-dasharray="${f*.5} ${f*.3}"`)+chain(hz(d.side)?'x':'y',L.c+into*f*4.4,[L.a,a,b,L.a+L.len],f,'#8a6d00')}
   else g+=rect(strip(d.room,d.side,a,b,t),'#fff')}
  /* openings */
  for(const o of D.openings){const r=D.rooms[o.room-1];if(!r)continue;const L=line(r,o.side),s=L.a+o.pos,h=hz(o.side),into=-OUT[o.side],t=wallAt(o.room-1,o.side,s+o.width/2).t;
   const P=(u,v)=>h?`${u} ${L.c+v*into}`:`${L.c+v*into} ${u}`,ln=(d,w=.1)=>`<path d="${d}" stroke="#111" stroke-width="${f*w}" fill="none"/>`;
-  g+=rect(strip(o.room-1,o.side,s,s+o.width,t),'#fff')+ln(`M${P(s,0)}L${P(s,-t)}M${P(s+o.width,0)}L${P(s+o.width,-t)}`,.14);
-  g+=o.id[0]==='W'?ln(`M${P(s,0)}L${P(s+o.width,0)}M${P(s,-t/2)}L${P(s+o.width,-t/2)}M${P(s,-t)}L${P(s+o.width,-t)}`)
-   :ln(`M${P(s,0)}L${P(s,o.width)}`,.28)+`<path d="M${P(s,o.width)}Q${P(s+o.width,o.width)} ${P(s+o.width,0)}" stroke="#777" stroke-width="${f*.1}" fill="none" stroke-dasharray="${f*.5} ${f*.3}"/>`;
-  if(mode==='demolish'&&o.remove){const q=strip(o.room-1,o.side,s,s+o.width,t),dash=`stroke="${RED}" stroke-width="${f*.2}" stroke-dasharray="${f*.6} ${f*.35}"`;g+=rect(q,'none',dash)+`<path d="M${q[0]} ${q[1]}l${q[2]} ${q[3]}M${q[0]+q[2]} ${q[1]}l${-q[2]} ${q[3]}" ${dash} fill="none"/>`+(o.id[0]==='D'?`<path d="M${P(s,0)}L${P(s,o.width)}" ${dash} fill="none"/>`:'')}
-  if(mode==='walls'||mode==='demolish'||mode==='exist'){const mid=s+o.width/2,v=f*(h?(into>0?3.6:5.6):6.4)*into;tags+=h?tag(mid,L.c+v,o,f):tag(L.c+v,mid-f,o,f)}}
- if(['walls','floor','points','preview','furn','ac'].includes(mode))for(const u of D.units)g+=unitPlan(u,f,mode==='walls'&&!['wc','vanity','bath'].includes(u.type));
- if(mode==='furn')for(const it of furniture())g+=furnDraw(it,f);
+  const rm=mode==='demolish'&&o.remove,Y='#b38f00';
+  g+=rect(strip(o.room-1,o.side,s,s+o.width,t),rm?'#ffd400':'#fff')+ln(`M${P(s,0)}L${P(s,-t)}M${P(s+o.width,0)}L${P(s+o.width,-t)}`,.14);
+  if(o.id[0]==='W')g+=ln(`M${P(s,0)}L${P(s+o.width,0)}M${P(s,-t/2)}L${P(s+o.width,-t/2)}M${P(s,-t)}L${P(s+o.width,-t)}`);
+  else{const e=hingeEnd(o),hu=e?s+o.width:s,fu=e?s:s+o.width,sw=o.swing==='out'?-1:1,v0=sw>0?0:-t,W=o.width;let arc='';
+   for(let k=0;k<=16;k++){const a=k*Math.PI/32;arc+=(k?'L':'M')+P(+(hu+(fu-hu)*Math.sin(a)).toFixed(1),+(v0+sw*W*Math.cos(a)).toFixed(1))}
+   g+=`<path d="M${P(hu,v0)}L${P(hu,v0+sw*W)}" stroke="${rm?Y:'#111'}" stroke-width="${f*.28}" fill="none"/><path d="${arc}" stroke="${rm?Y:'#777'}" stroke-width="${f*(rm?.2:.1)}" fill="none" stroke-dasharray="${f*.5} ${f*.3}"/>`}
+  if(mode==='walls'||mode==='demolish'||mode==='exist'){const mid=s+o.width/2,v=f*(h?(into>0?3.6:5.6):r.w<260?4.1:6.4)*into;tags+=h?tag(mid,L.c+v,o,f):tag(L.c+v,mid-f,o,f)}}
+ if(['exist','walls','floor','points','preview','furn','ac'].includes(mode))for(const u of D.units)g+=unitPlan(u,f,mode==='walls'&&!['wc','vanity','bath'].includes(u.type));
+ if(mode==='furn'||mode==='exist')for(const it of furniture())g+=furnDraw(it,f,mode==='furn');
  if(mode==='ac')for(const a of acUnits()){const[x,y,w,h]=a.q;g+=rect(a.q,'#dbe9f7',`stroke="${BLUE}" stroke-width="${f*.18}"`)+txt(x+w/2,y+h/2+f*.3,'מזגן',f*.75,BLUE,h>w)}
  /* thickness of every partition */
  D.rooms.forEach((r,i)=>{for(const side of Object.keys(S))for(const q of segments(i,side))if(q.j>i&&q.b-q.a>f*4){const c=line(r,side).c,m=q.a+(q.b-q.a)*.22;g+=chain(hz(side)?'y':'x',m,[c,c+OUT[side]*q.t],f*.85)}});
@@ -134,6 +140,7 @@ function unitPlan(u,f,label=true){const r=D.rooms[u.room-1];if(!r)return'';const
  if(u.type==='vanity')g+=`<ellipse cx="${w/2}" cy="${d*.55}" rx="${Math.min(w*.3,24)}" ry="${d*.3}" ${st}/><circle cx="${w/2}" cy="${d*.14}" r="${f*.3}" ${st}/>`;
  if(u.type==='bath')g+=`<rect x="6" y="6" width="${w-12}" height="${d-12}" rx="${Math.min(w,d)*.2}" ${st}/><circle cx="${w*.15}" cy="${d/2}" r="${f*.4}" ${st}/>`;
  if(u.type==='appl')g+=`<circle cx="${w/2}" cy="${d/2}" r="${Math.min(w,d)*.3}" ${st}/>`;
+ if(u.type==='base'&&w>=150){const cx=w*.8;g+=`<rect x="${w*.36}" y="9" width="55" height="${d-18}" rx="6" ${st}/><circle cx="${w*.36+27}" cy="${d*.2}" r="3" ${st}/>`+[[-14,-12],[14,-12],[-14,12],[14,12]].map(([a,b])=>`<circle cx="${cx+a}" cy="${d/2+b}" r="9" ${st}/>`).join('')}
  if(u.type==='base'||u.type==='tall')g+=`<path d="M0 ${d-3}H${w}${u.type==='tall'?`M0 0L${w} ${d}M${w} 0L0 ${d}`:''}" ${st}/>`;
  const q=unitRect(u);return`<g transform="matrix(${m})">${g}</g>`+(label&&u.type!=='upper'?txt(q[0]+q[2]/2,q[1]+q[3]/2+f*.3,UT[u.type],f*.7,'#333'):'')}
 function unitFace(u,x,y,f){const w=u.width,h=u.height,st=`fill="none" stroke="#111" stroke-width="${f*.1}"`,thin=`fill="none" stroke="#777" stroke-width="${f*.06}" stroke-dasharray="${f*.5} ${f*.3}"`,R=(a,b,c,d,s=st,e='')=>`<rect x="${a}" y="${b}" width="${c}" height="${d}" ${e} ${s}/>`;
@@ -181,7 +188,7 @@ function section(axis,c){const v=axis==='x',cut=D.rooms.map((r,i)=>({r,i})).filt
   if(wet){let t='';for(let x=20;x<l;x+=20)t+=`M${s+x} ${h-rh}v${rh}`;for(let y=h-20;y>h-rh;y-=20)t+=`M${s} ${y}h${l}`;g+=`<path d="${t}" stroke="#cfdadd" stroke-width="${f*.05}"/>`}
   /* what is seen beyond the cut: openings and units on the far wall */
   const marks=[0,h];
-  for(const o of opensOn(i,view)){const x=s+o.pos,y=h-o.sill-o.height;g+=rect([x,y,o.width,o.height],'#fff',`stroke="#111" stroke-width="${f*.12}"`)+rect([x+5,y+5,o.width-10,o.height-(o.sill?10:5)],'none',`stroke="#555" stroke-width="${f*.07}"`)+(o.id[0]==='W'?`<path d="M${x+o.width/2} ${y+5}v${o.height-10}" stroke="#555" stroke-width="${f*.07}"/>`:`<path d="M${x+5} ${y+5}L${x+o.width-5} ${y+o.height/2}L${x+5} ${h}" fill="none" stroke="#999" stroke-width="${f*.06}" stroke-dasharray="${f*.5} ${f*.3}"/>`);
+  for(const o of opensOn(i,view)){const x=s+o.pos,y=h-o.sill-o.height;g+=rect([x,y,o.width,o.height],'#fff',`stroke="#111" stroke-width="${f*.12}"`)+rect([x+5,y+5,o.width-10,o.height-(o.sill?10:5)],'none',`stroke="#555" stroke-width="${f*.07}"`)+(o.id[0]==='W'?`<path d="M${x+o.width/2} ${y+5}v${o.height-10}" stroke="#555" stroke-width="${f*.07}"/>`:`<path d="${swingMark(x,y+5,h,o.width,hingeEnd(o))}" fill="none" stroke="#999" stroke-width="${f*.06}" stroke-dasharray="${f*.5} ${f*.3}"/>`);
    dims+=chain('y',x+o.width+f,[0,y,y+o.height,h],f*.8)+chain('x',y-f*.7,[x,x+o.width],f*.8);open+=txt(x+o.width/2,y+f*2.2,code(o),f*.9,'#111',false,700)+txt(x+o.width/2,y+f*3.4,uk(o),f*.75)}
   for(const u of D.units){if(u.room-1!==i||u.side!==view)continue;const q=unitRect(u),p=(v?q[1]:q[0])-start;g+=unitFace(u,p,h-u.z-u.height,f)}
   if(rh<h){g+=rect([s,0,l,h-rh],'#e6e6e6',`stroke="#111" stroke-width="${f*.14}"`)+txt(s+l/2,(h-rh)/2+f*.4,'הנמכת תקרה '+(h-rh)+' ס״מ',f*.85);dims+=chain('y',s+f*1.6,[0,h-rh,h],f)}else dims+=chain('y',s+f*1.6,[0,h],f);
@@ -213,7 +220,7 @@ function elevation(i,side,sc,num){const keys=[],r=D.rooms[i],L=line(r,side),h=ro
   +rect([-tl,top,W0,S0],'url(#p-conc)')+rect([-tl,h,W0,F],'url(#p-gyp)',`stroke="#111" stroke-width="${f*.12}"`)+rect([-tl,h+F,W0,S0],'url(#p-conc)');
  if(gap){g+=rect([0,-gap,L.len,gap],'#e6e6e6',`stroke="#111" stroke-width="${f*.12}"`);notes.push({x:L.len-10,y:-gap/2,t:['הנמכת תקרה '+gap+' ס״מ']})}
  for(const o of opensOn(i,side)){const x=X(o.pos,o.width),y=h-o.sill-o.height;g+=rect([x,y,o.width,o.height],'#fff',`stroke="#111" stroke-width="${f*.18}"`)+rect([x+5,y+5,o.width-10,o.height-(o.sill?10:5)],'none',`stroke="#111" stroke-width="${f*.08}"`)
-   +(o.id[0]==='W'?`<path d="M${x+o.width/2} ${y+5}v${o.height-10}" stroke="#111" stroke-width="${f*.08}"/>`:`<path d="M${x+5} ${y+5}L${x+o.width-5} ${y+o.height/2}L${x+5} ${h}" fill="none" stroke="#888" stroke-width="${f*.07}" stroke-dasharray="${f*.5} ${f*.3}"/>`)
+   +(o.id[0]==='W'?`<path d="M${x+o.width/2} ${y+5}v${o.height-10}" stroke="#111" stroke-width="${f*.08}"/>`:`<path d="${swingMark(x,y+5,h,o.width,hingeEnd(o)!==mir)}" fill="none" stroke="#888" stroke-width="${f*.07}" stroke-dasharray="${f*.5} ${f*.3}"/>`)
    +txt(x+o.width/2,y+f*2,code(o)+' '+o.width+'/'+o.height,f*.9,RED,false,700)+txt(x+o.width/2,y+f*3.2,uk(o),f*.8,RED);xm.push(x,x+o.width);ym.push(y,y+o.height);
    notes.push({x:x+o.width-6,y:y+o.height*.6,t:[o.id[0]==='W'?'חלון אלומיניום '+code(o):'דלת '+code(o),o.id[0]==='W'?'לפי רשימת אלומיניום':'לפי רשימת דלתות']})}
  for(const u of D.units)if(u.room-1===i&&u.side===side){const x=X(u.pos,u.width),y=h-u.z-u.height;g+=unitFace(u,x,y,f);xm.push(x,x+u.width);ym.push(y,y+u.height);
@@ -299,22 +306,32 @@ function wallBox(r,side,pos,w,d){return hz(side)?[r.x+pos,side==='top'?r.y:r.y+r
 function furniture(){const out=[];D.rooms.forEach((r,i)=>{if(tileOf(r).wet)return;const n=r.name,busy=D.units.filter(u=>u.room===i+1).map(unitRect);
   const doors=[],ops=[];for(const side of Object.keys(S))for(const o of opensOn(i,side)){const door=o.id[0]==='D';(door?doors:ops).push(wallBox(r,side,o.pos,o.width,door?o.width+10:5))}
   for(const u of D.units)if(u.room===i+1){const q=unitRect(u);busy.push([q[0]-60,q[1]-60,q[2]+120,q[3]+120])}
-  const list=/שינה|הורים|ילד|ממ/.test(n)?[[/ילד|ממ/.test(n)?'מיטת יחיד':'מיטה זוגית',/ילד|ממ/.test(n)?90:160,200,'bed'],['ארון בגדים',150,60,'ward'],['שידה',50,45,'box']]:/סלון/.test(n)?[['ספה תלת מושבית',220,95,'sofa'],['מזנון',180,45,'box'],['שולחן אוכל',160,90,'table']]:/עבודה|משרד/.test(n)?[['שולחן עבודה',140,70,'box'],['ספרייה',120,35,'box']]:[];
+  const list=/שינה|הורים|ילד|ממ/.test(n)?[[/ילד|ממ/.test(n)?'מיטת יחיד':'מיטה זוגית',/ילד|ממ/.test(n)?90:160,200,'bed'],['ארון בגדים',150,60,'ward'],['שידה',90,45,'box']]:/סלון/.test(n)?[['ספה תלת מושבית',220,95,'sofa'],['מזנון',180,45,'box'],['שולחן אוכל',160,90,'table'],['כורסה',80,80,'arm']]:/עבודה|משרד/.test(n)?[['שולחן עבודה',140,70,'box'],['ספרייה',120,35,'box']]:[];
   for(const[t,w,d,k]of list){let done=false;
    if(k==='table')for(let y=r.h-d-40;y>=40&&!done;y-=10)for(let x=50;x<=r.w-w-50;x+=10){const q=[r.x+x,r.y+y,w,d],c=[q[0]-20,q[1]-40,w+40,d+80];if([...doors,...busy].some(b=>hit(c,b)))continue;out.push({i,t,w,d,k,q,side:'top',pos:x});busy.push(c);done=true;break}
    if(k==='table')continue;for(const strict of[true,false]){if(done||(!strict&&k==='ward'))break;for(const side of['top','left','right','bottom']){if(done)break;const len=hz(side)?r.w:r.h,across=hz(side)?r.h:r.w;if(w>len||d+60>across)continue;const gap=k==='table'?70:0;
       for(let p=0;p<=len-w;p+=10){const q=wallBox(r,side,p,w,d);if(gap){q[hz(side)?1:0]+=(side==='top'||side==='left')?gap:-gap}
-        const c=k==='table'?[q[0]-45,q[1]-45,q[2]+90,q[3]+90]:q;if([...doors,...busy,...(strict?ops:[])].some(b=>hit(c,b)))continue;out.push({i,t,w,d,k,q,side,pos:p});busy.push(c);done=true;break}}}}});return out}
+        const c=k==='table'?[q[0]-45,q[1]-45,q[2]+90,q[3]+90]:q;if([...doors,...busy,...(strict?ops:[])].some(b=>hit(c,b)))continue;out.push({i,t,w,d,k,q,side,pos:p});busy.push(c);done=true;break}}}}
+  /* pieces that belong beside another piece */
+  for(const it of out.filter(x=>x.i===i&&(x.k==='sofa'||x.k==='bed'))){const add=(t,w,d,k,pos,off)=>{if(pos<0||pos+w>(hz(it.side)?r.w:r.h))return;const q=wallBox(r,it.side,pos,w,d),s=it.side==='top'||it.side==='left'?1:-1;q[hz(it.side)?1:0]+=s*off;if([...doors,...busy.filter(b=>b[2]<200||b[3]<200)].some(b=>hit(q,b)&&!hit(b,it.q))||out.some(x=>x!==it&&hit(q,x.q)))return;out.push({i,t,w,d,k,q,side:it.side,pos})};
+   if(it.k==='sofa')add('שולחן קפה',100,55,'coffee',it.pos+(it.w-100)/2,it.d+35);else{add('שידת לילה',45,40,'night',it.pos-48,0);add('שידת לילה',45,40,'night',it.pos+it.w+3,0)}}});return out}
 function acUnits(){const out=[];D.rooms.forEach((r,i)=>{if(tileOf(r).wet)return;const sides=Object.keys(S).sort((a,b)=>(segments(i,a).some(x=>x.j<0)?0:1)-(segments(i,b).some(x=>x.j<0)?0:1));
   for(const side of sides){const len=hz(side)?r.w:r.h,taken=[...opensOn(i,side).map(o=>[o.pos-10,o.pos+o.width+10]),...D.units.filter(u=>u.room===i+1&&u.side===side&&u.z+u.height>roomH(r)-60).map(u=>[u.pos,u.pos+u.width])];
     for(let p=20;p<=len-110;p+=10)if(!taken.some(([a,b])=>p<b&&p+90>a)){out.push({i,side,pos:p,q:wallBox(r,side,p,90,22),h:roomH(r)-45});return}}});return out}
-function furnDraw(it,f){const[x,y,w,h]=it.q,st=`fill="#fff" stroke="#444" stroke-width="${f*.1}"`,R=(a,b,c,d,e='')=>`<rect x="${a}" y="${b}" width="${c}" height="${d}" ${e} ${st}/>`;let g=R(x,y,w,h);
- const L=(u,v,a,b)=>{const q=wallBox({x:0,y:0,w:0,h:0},it.side,u,a,b);let X=x+u,Y=y+v,W=a,H_=b;if(it.side==='bottom')Y=y+h-v-b;if(it.side==='left'){X=x+v;Y=y+u;W=b;H_=a}if(it.side==='right'){X=x+w-v-b;Y=y+u;W=b;H_=a}return R(X,Y,W,H_,'rx="6"')};
- if(it.k==='bed'){const n=it.w>120?2:1;for(let k=0;k<n;k++)g+=L(8+k*(it.w/n),8,it.w/n-16,35);g+=L(0,70,it.w,it.d-70)}
- if(it.k==='sofa')g+=L(0,0,it.w,22)+L(0,22,20,it.d-22)+L(it.w-20,22,20,it.d-22)+L(20,22,(it.w-40)/3,it.d-26)+L(20+(it.w-40)/3,22,(it.w-40)/3,it.d-26)+L(20+2*(it.w-40)/3,22,(it.w-40)/3,it.d-26);
- if(it.k==='ward')g+=`<path d="M${x} ${y}L${x+w} ${y+h}M${x+w} ${y}L${x} ${y+h}" stroke="#444" stroke-width="${f*.07}"/>`;
- if(it.k==='table'){const hzt=hz(it.side);for(let k=0;k<3;k++)for(const e of[0,1])g+=hzt?R(x+12+k*w/3,e?y+h+5:y-40,w/3-24,35,'rx="8"'):R(e?x+w+5:x-40,y+12+k*h/3,35,h/3-24,'rx="8"')}
- return g+txt(x+w/2,y+h/2,it.t,f*.8,'#111')+txt(x+w/2,y+h/2+f*1.1,it.w+'×'+it.d,f*.75,'#555')}
+function furnDraw(it,f,label=true){const[x,y,w,h]=it.q,st=`fill="#fff" stroke="#555" stroke-width="${f*.1}"`,thin=`fill="none" stroke="#777" stroke-width="${f*.06}"`,R=(a,b,c,d,e='',s=st)=>`<rect x="${a}" y="${b}" width="${c}" height="${d}" ${e} ${s}/>`,C=(a,b,r,s=thin)=>`<circle cx="${a}" cy="${b}" r="${r}" ${s}/>`;
+ let g=it.k==='coffee'?R(x,y,w,h,'rx="22"'):R(x,y,w,h,it.k==='arm'?'rx="14"':'');
+ /* local frame: u along the wall, v away from it */
+ const L=(u,v,a,b,e='rx="6"')=>{let X=x+u,Y=y+v,W=a,H_=b;if(it.side==='bottom')Y=y+h-v-b;if(it.side==='left'){X=x+v;Y=y+u;W=b;H_=a}if(it.side==='right'){X=x+w-v-b;Y=y+u;W=b;H_=a}return R(X,Y,W,H_,e)};
+ if(it.k==='bed'){const n=it.w>120?2:1;for(let k=0;k<n;k++)g+=L(8+k*(it.w/n),8,it.w/n-16,38,'rx="12"');g+=L(0,62,it.w,it.d-62,'')+L(0,62,it.w,28,'')}
+ if(it.k==='sofa')g+=L(0,0,it.w,22)+L(0,22,20,it.d-22)+L(it.w-20,22,20,it.d-22)+[0,1,2].map(k=>L(20+k*(it.w-40)/3,22,(it.w-40)/3,it.d-26,'rx="10"')).join('');
+ if(it.k==='arm')g+=L(0,0,it.w,20)+L(0,20,15,it.d-20)+L(it.w-15,20,15,it.d-20)+L(15,20,it.w-30,it.d-24,'rx="10"');
+ if(it.k==='coffee')g+=C(x+w/2,y+h/2,9);
+ if(it.k==='night')g+=C(x+w/2,y+h/2,13)+C(x+w/2,y+h/2,4);
+ if(it.k==='ward')g+=`<path d="M${x} ${y}L${x+w} ${y+h}M${x+w} ${y}L${x} ${y+h}" ${thin}/>`;
+ if(it.k==='box'&&it.t==='מזנון')g+=L((it.w-120)/2,8,120,7,'');
+ if(it.k==='table'){const hzt=hz(it.side),chair=(a,b,dir)=>{const s=36,bx=dir==='l'?a:dir==='r'?a+s-7:a,by=dir==='t'?b:dir==='b'?b+s-7:b;return R(a,b,s,s,'rx="10"')+(dir==='t'||dir==='b'?R(bx,by,s,7,'rx="3"'):R(bx,by,7,s,'rx="3"'))};
+  for(let k=0;k<3;k++)for(const e of[0,1])g+=hzt?chair(x+(k+.5)*w/3-18,e?y+h+4:y-40,e?'b':'t'):chair(e?x+w+4:x-40,y+(k+.5)*h/3-18,e?'r':'l')}
+ return g+(label&&it.k!=='night'?txt(x+w/2,y+h/2,it.t,f*.8,'#111')+txt(x+w/2,y+h/2+f*1.1,it.w+'×'+it.d,f*.75,'#555'):'')}
 /* finishes, fittings and bill of quantities */
 const area=cm2=>(cm2/1e4).toFixed(1);
 const wallNet=(i)=>{const r=D.rooms[i];return Math.max(0,2*(r.w+r.h)*roomH(r)-Object.keys(S).flatMap(s=>opensOn(i,s)).reduce((a,o)=>a+o.width*o.height,0))};
@@ -351,6 +368,7 @@ function quantities(){const m=v=>(v/1e4).toFixed(1);let F=0,P=0,T=0;const rows=D
  +'<p>אומדן לתמחור בלבד. בחדרים רטובים חושב חיפוי לכל גובה הקיר. אינו כתב כמויות.</p>'}
 function problems(){const p=[];if(!D.rooms.length)p.push('אין חדרים');if(!(H()>150))p.push('חסר גובה תקרה');
  D.rooms.forEach((r,i)=>{if(![r.x,r.y,r.w,r.h].every(num)||r.w<=0||r.h<=0)p.push('חדר '+(i+1)+': מידות לא תקינות')});
+ for(const o of D.openings){const r=D.rooms[o.room-1];if(!r||o.id[0]!=='D'||o.swing==='out')continue;const q=wallBox(r,o.side,o.pos+2,o.width-4,o.width-4);if(D.units.some(u=>u.room===o.room&&u.type!=='upper'&&hit(q,unitRect(u))))p.push(o.id+': הדלת נפתחת לתוך ארון או כלי. לשנות צד ציר, כיוון פתיחה או מיקום')}
  D.openings.forEach(o=>{const r=D.rooms[o.room-1];if(!r||![o.pos,o.width,o.height,o.sill].every(num))p.push('פתח '+o.id+': נתון חסר');else if(o.pos<0||o.pos+o.width>line(r,o.side).len||o.sill+o.height>H())p.push('פתח '+o.id+': חורג מהקיר')});
  D.units.forEach((u,n)=>{const r=D.rooms[u.room-1];if(!r||![u.pos,u.width,u.depth,u.z,u.height].every(num))p.push('ריהוט '+(n+1)+': נתון חסר');else if(u.pos<0||u.pos+u.width>line(r,u.side).len||u.z+u.height>roomH(r))p.push('ריהוט '+(n+1)+': חורג מהקיר')});
  D.points.forEach((q,n)=>{if(![q.x,q.y].every(num)||(q.type==='build'&&![q.x2,q.y2].every(num)))p.push('פריט '+(n+1)+' בטבלה 3: חסר מיקום')});
@@ -364,8 +382,8 @@ const TRADE={demo:['ניתוק מים, חשמל וגז לפני תחילת הפ�
  ceil:['המספר ליד גוף תאורה הוא מעגל ההדלקה (לפי חדר).','סוג הגופים לבחירת המזמין. לתאם עם מיזוג אוויר לפני סגירת תקרה.'],
  elect:['ביצוע על ידי חשמלאי מוסמך, לפי חוק החשמל והתקנות.','המידות לאורך הקיר הן למרכז האביזר.'],
  inst:['המידה היא למרכז הניקוז. מים קרים וחמים 10 ס״מ מכל צד.','בדיקת לחץ ואטימות לפני כיסוי הצנרת.']};
-const demoKey=()=>{const all=[...new Set(D.rooms.flatMap((r,i)=>stripOf(i)))],work=[...all.map(k=>'פירוק ופינוי '+STRIP[k]),...(opsOut().some(o=>o.id[0]==='D')?['פירוק ופינוי דלתות ומשקופים']:[]),...(opsOut().some(o=>o.id[0]==='W')?['פירוק ופינוי חלונות על כל רכיביהם']:[])];
- return(opsOut().length?`<div class="k"><svg viewBox="0 0 48 20" class="sw"><path d="M1 1h46v18h-46zM1 1l46 18M47 1L1 19" fill="none" stroke="${RED}" stroke-width="1.5" stroke-dasharray="4 3"/></svg> לפירוק</div>`:'')+(work.length?'<h4>עבודות פירוק</h4><ul>'+work.map(w=>`<li>${w}</li>`).join('')+'</ul>':'')};
+const demoKey=()=>{const sw=(id,t)=>`<div class="k">${swatch(id)} ${t}</div>`;const all=[...new Set(D.rooms.flatMap((r,i)=>stripOf(i)))],work=[...all.map(k=>'פירוק ופינוי '+STRIP[k]),...(opsOut().some(o=>o.id[0]==='D')?['פירוק ופינוי דלתות ומשקופים']:[]),...(opsOut().some(o=>o.id[0]==='W')?['פירוק ופינוי חלונות על כל רכיביהם']:[])];
+ return(all.includes('floor')?sw('demfloor','ריצוף לפירוק'):'')+(opsOut().length?sw('dem','דלת / חלון לפירוק'):'')+(work.length?'<h4>עבודות פירוק</h4><ul>'+work.map(w=>`<li>${w}</li>`).join('')+'</ul>':'')};
 const wallKey=ms=>ms.length?'<h4>מקרא קירות</h4>'+ms.map(m=>`<div class="k">${swatch(m)} ${MAT[m]}</div>`).join(''):'';
 const symKey=l=>l.length?'<h4>מקרא סימונים</h4>'+[...new Set(l.map(q=>q.type))].map(t=>`<div class="k"><svg viewBox="-13 -12 30 24" class="sw">${(SYM[t]||SYM.sock)(0,0,9)}</svg> ${PT[t]} × ${l.filter(q=>q.type===t).length}</div>`).join(''):'';
 const tagKey='<div class="k"><svg viewBox="-20 -18 40 36" class="sw">'+tag(0,0,{id:'W',width:0,height:0,sill:0},12,false)+'</svg> אלומיניום – ראו רשימה</div><div class="k"><svg viewBox="-20 -18 40 36" class="sw">'+tag(0,0,{id:'D',width:0,height:0,sill:0},12,false)+'</svg> דלת – ראו רשימה</div>';

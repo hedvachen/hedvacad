@@ -34,7 +34,7 @@ function unit(u,r,S0){const g=frame(r,u.side,u.pos),W=u.width,d=u.depth,z=u.z,h=
 function joinery(o,S0){const r=D.rooms[o.room-1];if(!r)return;const g=frame(r,o.side,o.pos),B=(x,v,y,w,h,d,m)=>box(x,v,y,w,h,d,m,g),W=o.width,h=o.height,s=o.sill,fr=mat(o.id[0]==='D'?0xffffff:0x2a2a2c,{roughness:.4});
  B(-4,-9,s,4,h+4,12,fr);B(W,-9,s,4,h+4,12,fr);B(0,-9,s+h,W,4,12,fr);
  if(o.id[0]==='W'){B(0,-9,s-4,W,4,16,fr);B(W/2-2,-6,s,4,h,4,fr);B(0,-4,s,W,h,1,mat(0xa8d4f0,{transparent:true,opacity:.3,roughness:.02,metalness:.3}))}
- else{const hinge=new THREE.Group();hinge.position.set(0,0,0);hinge.rotation.y=-1.15;g.add(hinge);box(0,0,0,W-2,h-2,4,mat(0xc59a6d,{roughness:.55}),hinge);box(W-14,4,100,9,2.5,4,mat(0x999999,{metalness:.8,roughness:.3}),hinge)}}
+ else{const e=hingeEnd(o),out=o.swing==='out',hinge=new THREE.Group();hinge.position.set(e?W:0,0,0);hinge.rotation.y=(e!==out?1:-1)*1.15;g.add(hinge);box(e?2-W:0,0,0,W-2,h-2,4,mat(0xc59a6d,{roughness:.55}),hinge);box(e?5-W:W-14,4,100,9,2.5,4,mat(0x999999,{metalness:.8,roughness:.3}),hinge)}}
 /* loose furniture, for illustration only */
 function decor(r,i){const c=(x,y,z,w,h,d,col)=>box(x,y,z,w,h,d,col);
  if(/שינה|ממ/.test(r.name)&&r.w>=200&&r.h>=220){const w=Math.min(160,r.w-100),x=r.x+(r.w-w)/2,y=r.y+r.h-208;c(x,y,0,w,28,205,0x7b5b43);c(x+3,y+3,28,w-6,20,196,0xf5f3ee);c(x+3,y+3,48,w-6,5,130,0xd2582f);c(x,y+199,0,w,95,8,0x3a3a3d);c(x+12,y+150,48,w/2-20,10,38,0xffffff);c(x+w/2+8,y+150,48,w/2-20,10,38,0xffffff)}
