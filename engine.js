@@ -76,6 +76,9 @@ function plan({pts=[],mode='walls',cuts=false}={}){const[x0,y0,x1,y1]=outer();
   g+=o.id[0]==='W'?ln(`M${P(s,0)}L${P(s+o.width,0)}M${P(s,-t/2)}L${P(s+o.width,-t/2)}M${P(s,-t)}L${P(s+o.width,-t)}`)
    :ln(`M${P(s,0)}L${P(s,o.width)}`,.28)+`<path d="M${P(s,o.width)}Q${P(s+o.width,o.width)} ${P(s+o.width,0)}" stroke="#777" stroke-width="${f*.1}" fill="none" stroke-dasharray="${f*.5} ${f*.3}"/>`;
   if(mode==='walls'||mode==='demolish'||mode==='exist'){const mid=s+o.width/2,v=f*(h?(into>0?3.6:5.6):6.4)*into;tags+=h?tag(mid,L.c+v,o,f):tag(L.c+v,mid-f,o,f)}}
+ if(['walls','floor','points','preview'].includes(mode))for(const u of D.units)g+=unitPlan(u,f,mode==='walls'&&!['wc','vanity','bath'].includes(u.type));
+ /* thickness of every partition */
+ D.rooms.forEach((r,i)=>{for(const side of Object.keys(S))for(const q of segments(i,side))if(q.j>i&&q.b-q.a>f*4){const c=line(r,side).c,m=q.a+(q.b-q.a)*.22;g+=chain(hz(side)?'y':'x',m,[c,c+OUT[side]*q.t],f*.85)}});
  /* rooms: name, area, level, clear dimensions */
  if(mode==='floor')D.rooms.forEach((r,i)=>{const t=tileOf(r),a=Math.min(r.w,r.h)*.12+8;let d='';for(let x=r.x+t.s;x<r.x+r.w;x+=t.s)d+=`M${x} ${r.y}v${r.h}`;for(let y=r.y+t.s;y<r.y+r.h;y+=t.s)d+=`M${r.x} ${y}h${r.w}`;
   g+=`<path d="${d}" stroke="${t.wet?'#5f8f9a':'#b0a089'}" stroke-width="${f*.08}" fill="none"/><path d="M${r.x+8} ${r.y+a}V${r.y+8}H${r.x+a}" stroke="${RED}" stroke-width="${f*.3}" fill="none"/>`+txt(r.x+f*5,r.y+f*2.2,'תחילת ריצוף',f*.8,RED)+txt(r.x+r.w*.52,r.y+r.h*.62+f*2.8,t.name+' '+t.s+'×'+t.s,f*.95,'#111')+chain('x',r.y+r.h*(r.w<260?.14:.9),[r.x,r.x+r.w],f)+chain('y',r.x+r.w*.86,[r.y,r.y+r.h],f)});
@@ -109,38 +112,113 @@ const tbl=(h,rows)=>'<div class="x"><table>'+[h,...rows].map((r,i)=>'<tr>'+r.map
 /* level mark */
 const level=(x,y,t,f)=>`<path d="M${x} ${y}l${-f*.5} ${-f*.8}h${f}zM${x-f*.5} ${y}h${f*5}" stroke="#111" stroke-width="${f*.08}" fill="none"/>`+txt(x+f*2.6,y-f*.25,t,f,'#111');
 const lv=cm=>(cm?'+':'±')+(cm/100).toFixed(2);
+/* fixed furniture and sanitary units: plan position and drawing symbols */
+const SLAB=()=>+D.meta.slab||20,FLB=()=>+D.meta.fl||10;
+function unitRect(u){const r=D.rooms[u.room-1],L=line(r,u.side),far=u.side==='bottom'||u.side==='right',h=hz(u.side),c=far?L.c-u.depth:L.c;return h?[L.a+u.pos,c,u.width,u.depth]:[c,L.a+u.pos,u.depth,u.width]}
+function unitPlan(u,f,label=true){const r=D.rooms[u.room-1];if(!r)return'';const L=line(r,u.side),a=L.a+u.pos,w=u.width,d=u.depth,
+  m={top:`1 0 0 1 ${a} ${r.y}`,bottom:`1 0 0 -1 ${a} ${r.y+r.h}`,left:`0 1 1 0 ${r.x} ${a}`,right:`0 1 -1 0 ${r.x+r.w} ${a}`}[u.side];
+ const st=`fill="none" stroke="#555" stroke-width="${f*.09}"`,dash=u.type==='upper'?` stroke-dasharray="${f*.6} ${f*.4}"`:'';
+ let g=`<rect width="${w}" height="${d}" ${st}${dash}/>`;
+ if(u.type==='wc')g+=`<rect x="2" y="2" width="${w-4}" height="${d*.24}" ${st}/><ellipse cx="${w/2}" cy="${d*.63}" rx="${w*.36}" ry="${d*.33}" ${st}/>`;
+ if(u.type==='vanity')g+=`<ellipse cx="${w/2}" cy="${d*.55}" rx="${Math.min(w*.3,24)}" ry="${d*.3}" ${st}/><circle cx="${w/2}" cy="${d*.14}" r="${f*.3}" ${st}/>`;
+ if(u.type==='bath')g+=`<rect x="6" y="6" width="${w-12}" height="${d-12}" rx="${Math.min(w,d)*.2}" ${st}/><circle cx="${w*.15}" cy="${d/2}" r="${f*.4}" ${st}/>`;
+ if(u.type==='appl')g+=`<circle cx="${w/2}" cy="${d/2}" r="${Math.min(w,d)*.3}" ${st}/>`;
+ if(u.type==='base'||u.type==='tall')g+=`<path d="M0 ${d-3}H${w}${u.type==='tall'?`M0 0L${w} ${d}M${w} 0L0 ${d}`:''}" ${st}/>`;
+ const q=unitRect(u);return`<g transform="matrix(${m})">${g}</g>`+(label&&u.type!=='upper'?txt(q[0]+q[2]/2,q[1]+q[3]/2+f*.3,UT[u.type],f*.7,'#333'):'')}
+function unitFace(u,x,y,f){const w=u.width,h=u.height,st=`fill="none" stroke="#111" stroke-width="${f*.1}"`,thin=`fill="none" stroke="#777" stroke-width="${f*.06}" stroke-dasharray="${f*.5} ${f*.3}"`,R=(a,b,c,d,s=st,e='')=>`<rect x="${a}" y="${b}" width="${c}" height="${d}" ${e} ${s}/>`;
+ let g=R(x,y,w,h,`fill="#fff" stroke="#111" stroke-width="${f*.16}"`);
+ if(['base','upper','tall','vanity'].includes(u.type)){const n=Math.max(1,Math.round(w/55)),dw=w/n;for(let k=0;k<n;k++){const a=x+k*dw,left=k%2;g+=R(a+1,y+1,dw-2,h-2)+`<path d="M${left?a+dw-2:a+2} ${y+2}L${left?a+2:a+dw-2} ${y+h/2}L${left?a+dw-2:a+2} ${y+h-2}" ${thin}/><path d="M${left?a+5:a+dw-5} ${y+h*.42}v${Math.min(14,h*.2)}" ${st}/>`}
+  if(u.type==='base'||u.type==='vanity')g+=R(x-2,y-4,w+4,4,`fill="#bbb" stroke="#111" stroke-width="${f*.1}"`);
+  if(u.type==='vanity')g+=`<path d="M${x+w/2-22} ${y-4}q4 -12 22 -12t22 12" ${st}/><path d="M${x+w/2} ${y-16}v-14h9v4" ${st}/>`}
+ if(u.type==='wc'){const c=x+w/2;g=`<path d="M${c-w*.45} ${y}h${w*.9}q0 ${h*.55} ${-w*.25} ${h*.65}l${w*.03} ${h*.35}h${-w*.46}l${w*.03} ${-h*.35}q${-w*.25} ${-h*.1} ${-w*.25} ${-h*.65}z" fill="#fff" stroke="#111" stroke-width="${f*.16}"/>`+R(c-12,y-h*.9,24,15)+`<circle cx="${c-5}" cy="${y-h*.9+7.5}" r="3" ${st}/><circle cx="${c+5}" cy="${y-h*.9+7.5}" r="3" ${st}/>`}
+ if(u.type==='bath')g+=R(x+4,y+4,w-8,h-8,st,`rx="10"`);
+ if(u.type==='appl')g+=`<path d="M${x} ${y+h*.2}h${w}" ${st}/><circle cx="${x+w/2}" cy="${y+h*.6}" r="${Math.min(w,h)*.25}" ${st}/>`;
+ return g}
+/* text with a leader line; labels are stacked in a column beside the drawing */
+function leaders(items,colX,y0,f){let last=y0-f*2;return items.sort((a,b)=>a.y-b.y).map(it=>{const y=Math.max(it.y,last+f*2.6);last=y;
+ return`<path d="M${it.x} ${it.y}L${colX-f*2} ${y}H${colX}" fill="none" stroke="#777" stroke-width="${f*.06}"/><circle cx="${it.x}" cy="${it.y}" r="${f*.18}" fill="#111"/>`+it.t.map((t,k)=>`<text x="${colX+f*.3}" y="${y+f*.3+k*f}" font-size="${f*.82}" direction="rtl" text-anchor="end" fill="#111">${esc(t)}</text>`).join('')}).join('')}
+const short=m=>({ext:'קיר חוץ',blk:'בלוק',gyp:'גבס',conc:'בטון',newblk:'בלוק חדש',newgyp:'גבס חדש'}[m]||m);
 /* section along a line: axis 'x' means the cut is at constant X */
 function section(axis,c){const v=axis==='x',cut=D.rooms.map((r,i)=>({r,i})).filter(({r})=>v?c>r.x&&c<r.x+r.w:c>r.y&&c<r.y+r.h).sort((a,b)=>v?a.r.y-b.r.y:a.r.x-b.r.x);
  if(!cut.length)return'<p>קו החתך אינו עובר בחדר.</p>';
- const near=v?'top':'left',far=v?'bottom':'right',start=v?cut[0].r.y:cut[0].r.x,end=Math.max(...cut.map(({r})=>v?r.y+r.h:r.x+r.w))-start,h=H();
- const sc=fit(end+300,h+220,305,255),f=sc*.24;let g=pats(f),dims='';const xm=[],walls=[];
- const wall=(x,t,m)=>{g+=rect([x,0,t,h],`url(#p-${m})`,`stroke="#111" stroke-width="${f*.14}"`);walls.push(x,x+t)};
- cut.forEach(({r,i},k)=>{const s=(v?r.y:r.x)-start,l=v?r.h:r.w,rh=roomH(r),at=v?c:c,w0=wallAt(i,near,at),w1=wallAt(i,far,at);xm.push(s,s+l);
+ const near=v?'top':'left',far=v?'bottom':'right',view=v?'right':'top',start=v?cut[0].r.y:cut[0].r.x,end=Math.max(...cut.map(({r})=>v?r.y+r.h:r.x+r.w))-start,h=H(),S0=SLAB(),F=FLB();
+ let sc,f;for(sc of[25,50,75,100]){f=sc*.22;if((end+80+f*16)*10/sc<=312&&(h+S0*2+F+f*19)*10/sc<=260)break}
+ let g=pats(f),dims='',open='';const xm=[],walls=[],tops=[];
+ const wall=(x,t,m)=>{g+=rect([x,0,t,h+F],`url(#p-${m})`,`stroke="#111" stroke-width="${f*.18}"`);walls.push(x,x+t);tops.push([x+t/2,short(m)+' '+t])};
+ cut.forEach(({r,i},k)=>{const s=(v?r.y:r.x)-start,l=v?r.h:r.w,rh=roomH(r),w0=wallAt(i,near,c),w1=wallAt(i,far,c),wet=tileOf(r).wet,X=(p,w)=>s+p;xm.push(s,s+l);
   if(!k||w0.j<0)wall(s-w0.t,w0.t,w0.m);wall(s+l,w1.t,w1.m);
-  if(rh<h){g+=rect([s,0,l,h-rh],'#ddd',`stroke="#111" stroke-width="${f*.1}"`)+txt(s+l/2,(h-rh)/2+f*.4,'הנמכת תקרה',f*.9);dims+=chain('y',s+l-f*1.8,[0,h-rh,h],f)}else dims+=chain('y',s+l-f*1.8,[0,h],f);
-  dims+=txt(s+l/2,h*.36,r.name,f*1.15,'#111',false,700)+level(s+l*.35,h,lv(0),f)+level(s+l*.35,h-rh+f*2,'תקרה '+lv(rh),f);
-  for(const side of[near,far]){const L=line(r,side),along=(v?c-r.x:c-r.y);for(const o of opensOn(i,side))if(along>o.pos&&along<o.pos+o.width){const t=wallAt(i,side,c).t,px=(side===near?s-t:s+l),y=h-o.sill-o.height,in_=side===near?1:-1,lx=side===near?s+f*3.2:s+l-f*4.4;
-   g+=rect([px,y,t,o.height],'#fff',`stroke="${RED}" stroke-width="${f*.14}"`)+`<path d="M${px+t/2} ${y}v${o.height}" stroke="${RED}" stroke-width="${f*.1}"/>`;
-   dims+=chain('y',(side===near?s+f*1.4:s+l-f*3.6),[0,y,y+o.height,h],f*.9,RED)+txt(lx+f*2,y+o.height/2,code(o)+' '+uk(o),f*.9,RED,true)}}});
- const seen=[];for(const{r,i}of cut)for(const u of D.units){if(u.room-1!==i)continue;const L=line(r,u.side),fr=u.side==='bottom'||u.side==='right',p=hz(u.side)?L.a+u.pos:(fr?L.c-u.depth:L.c),q=hz(u.side)?(fr?L.c-u.depth:L.c):L.a+u.pos,dx=hz(u.side)?u.width:u.depth,dy=hz(u.side)?u.depth:u.width;
-  if(!(v?c>p&&c<p+dx:c>q&&c<q+dy))continue;const x=(v?q:p)-start,w=v?dy:dx,y=h-u.z-u.height;g+=rect([x,y,w,u.height],'#eadbc8',`stroke="#111" stroke-width="${f*.14}"`)+txt(x+w/2,y+u.height/2,UT[u.type],f*.75);
-  const k=seen.filter(s=>Math.abs(s-x)<f*4).length;seen.push(x);dims+=chain('x',y-f*.6,[x,x+w],f*.85)+chain('y',x+w+f*(1.2+k*2),[y,y+u.height,h],f*.85)}
+  if(wet){let t='';for(let x=20;x<l;x+=20)t+=`M${s+x} ${h-rh}v${rh}`;for(let y=h-20;y>h-rh;y-=20)t+=`M${s} ${y}h${l}`;g+=`<path d="${t}" stroke="#cfdadd" stroke-width="${f*.05}"/>`}
+  /* what is seen beyond the cut: openings and units on the far wall */
+  const marks=[0,h];
+  for(const o of opensOn(i,view)){const x=s+o.pos,y=h-o.sill-o.height;g+=rect([x,y,o.width,o.height],'#fff',`stroke="#111" stroke-width="${f*.12}"`)+rect([x+5,y+5,o.width-10,o.height-(o.sill?10:5)],'none',`stroke="#555" stroke-width="${f*.07}"`)+(o.id[0]==='W'?`<path d="M${x+o.width/2} ${y+5}v${o.height-10}" stroke="#555" stroke-width="${f*.07}"/>`:`<path d="M${x+5} ${y+5}L${x+o.width-5} ${y+o.height/2}L${x+5} ${h}" fill="none" stroke="#999" stroke-width="${f*.06}" stroke-dasharray="${f*.5} ${f*.3}"/>`);
+   dims+=chain('y',x+o.width+f,[0,y,y+o.height,h],f*.8)+chain('x',y-f*.7,[x,x+o.width],f*.8);open+=txt(x+o.width/2,y+f*2.2,code(o),f*.9,'#111',false,700)+txt(x+o.width/2,y+f*3.4,uk(o),f*.75)}
+  for(const u of D.units){if(u.room-1!==i||u.side!==view)continue;const q=unitRect(u),p=(v?q[1]:q[0])-start;g+=unitFace(u,p,h-u.z-u.height,f)}
+  if(rh<h){g+=rect([s,0,l,h-rh],'#e6e6e6',`stroke="#111" stroke-width="${f*.14}"`)+txt(s+l/2,(h-rh)/2+f*.4,'הנמכת תקרה '+(h-rh)+' ס״מ',f*.85);dims+=chain('y',s+f*1.6,[0,h-rh,h],f)}else dims+=chain('y',s+f*1.6,[0,h],f);
+  dims+=txt(s+l/2,h*.45,r.name,f*1.2,'#111',false,700)+level(s+l*.3,h,lv(0),f)+level(s+l*.3,h-rh+f*2,'תקרה '+lv(rh),f);
+  dims+=txt(s+l/2,h*.45+f*1.6,wet?'חיפוי קרמיקה לפי פריסה':'גמר קיר לבחירת המזמין',f*.8,'#555')+txt(s+l/2,h-f*.7,tileOf(r).name+' '+tileOf(r).s+'×'+tileOf(r).s,f*.75,'#555');
+  /* openings cut by the section line */
+  for(const side of[near,far]){const L=line(r,side),along=(v?c-r.x:c-r.y);for(const o of opensOn(i,side))if(along>o.pos&&along<o.pos+o.width){const t=wallAt(i,side,c).t,px=(side===near?s-t:s+l),y=h-o.sill-o.height;
+   g+=rect([px,y,t,o.height],'#fff',`stroke="${RED}" stroke-width="${f*.16}"`)+`<path d="M${px+t/2} ${y}v${o.height}" stroke="${RED}" stroke-width="${f*.1}"/>`;
+   dims+=chain('y',side===near?s+f*4.2:s+l-f*2,[0,y,y+o.height,h],f*.9,RED)+txt(side===near?s+f*6:s+l-f*3.8,y+o.height/2,code(o)+' '+uk(o),f*.85,RED,true)}}});
+ /* furniture cut by the line */
+ const seen=[];for(const{r,i}of cut)for(const u of D.units){if(u.room-1!==i||u.side===view)continue;const q=unitRect(u),[p,y0,dx,dy]=q;
+  if(!(v?c>p&&c<p+dx:c>y0&&c<y0+dy))continue;const x=(v?y0:p)-start,w=v?dy:dx,y=h-u.z-u.height;g+=rect([x,y,w,u.height],'#eadbc8',`stroke="#111" stroke-width="${f*.16}"`)+`<path d="M${x} ${y}l${w} ${u.height}" stroke="#a58" stroke-width="${f*.05}"/>`+txt(x+w/2,y+u.height/2,UT[u.type],f*.75);
+  const k=seen.filter(z=>Math.abs(z-x)<f*4).length;seen.push(x);dims+=chain('x',y-f*.6,[x,x+w],f*.85)+chain('y',x+w+f*(1.2+k*2),[y,y+u.height,h],f*.85)}
  const lo=Math.min(...walls),hi=Math.max(...walls);
- /* slabs, drawn schematically */
- g+=rect([lo,-20,hi-lo,20],'url(#p-conc)')+rect([lo,h,hi-lo,20],'url(#p-conc)');
- return`<div class="scale" data-sc="${sc}"></div>`+svgAt(sc,[lo-f*7,-20-f*2,hi-lo+f*9,h+40+f*7],g+dims+chain('x',h+20+f*2,[...walls,...xm],f)+chain('x',h+20+f*4.4,[lo,hi],f*1.1)+chain('y',lo-f*3,[-20,0,h,h+20],f),'sec')}
-/* elevation seen from inside the room; bottom and left walls are mirrored */
-function elevation(i,side,sc,num){const keys=[],r=D.rooms[i],L=line(r,side),h=roomH(r),mir=side==='bottom'||side==='left',X=(p,w=0)=>mir?L.len-p-w:p,f=sc*.22;
- let g=rect([0,0,L.len,h],'#fff',`stroke="#111" stroke-width="${f*.2}"`),d='';const xm=[0,L.len],ym=[0,h],px=[0,L.len];
- if(tileOf(r).wet){let t='';for(let x=20;x<L.len;x+=20)t+=`M${x} 0v${h}`;for(let y=h-20;y>0;y-=20)t+=`M0 ${y}h${L.len}`;g+=`<path d="${t}" stroke="#c9d5d8" stroke-width="${f*.06}"/>`}
- const R=(x,y,w,hh,c,lines)=>rect([x,y,w,hh],'none',`stroke="${c}" stroke-width="${f*.14}"`)+lines.map((t,k)=>txt(x+w/2,y+f*(1.3+k*1.15),t,f*.85,c)).join('');
- for(const o of opensOn(i,side)){const x=X(o.pos,o.width),y=h-o.sill-o.height;g+=R(x,y,o.width,o.height,RED,[code(o)+' '+o.width+'/'+o.height,uk(o)]);xm.push(x,x+o.width);ym.push(y,y+o.height)}
- for(const u of D.units)if(u.room-1===i&&u.side===side){const x=X(u.pos,u.width),y=h-u.z-u.height;g+=R(x,y,u.width,u.height,'#111',[UT[u.type]]);xm.push(x,x+u.width);ym.push(y,y+u.height);
-   if(['base','upper','tall'].includes(u.type))for(let k=1,n=Math.round(u.width/60);k<n;k++)g+=`<path d="M${x+u.width*k/n} ${y}v${u.height}" stroke="#999" stroke-width="${f*.1}"/>`}
+ /* ceiling slab, floor build-up and structural floor, all dimensioned */
+ g+=rect([lo,-S0,hi-lo,S0],'url(#p-conc)')+rect([lo,h,hi-lo,F],'url(#p-gyp)',`stroke="#111" stroke-width="${f*.12}"`)+rect([lo,h+F,hi-lo,S0],'url(#p-conc)');
+ const names=tops.map(([x,t])=>txt(x,-S0-f*7,t,f*.85,'#111',true)+`<path d="M${x} ${-S0-f*3.6}V${-S0/2}" stroke="#777" stroke-width="${f*.05}"/>`).join('');
+ const y1=h+F+S0;
+ return`<div class="scale" data-sc="${sc}"></div>`+svgAt(sc,[lo-f*9,-S0-f*11,hi-lo+f*19,h+F+S0*2+f*18],g+dims+open+names
+  +chain('x',-S0-f*1.6,[...walls],f)+chain('x',y1+f*2,[...walls,...xm],f)+chain('x',y1+f*4.6,[lo,hi],f*1.1)
+  +chain('y',lo-f*2.5,[-S0,0,h,h+F,y1],f)+chain('y',lo-f*5.5,[0,h],f)+chain('y',lo-f*7.5,[-S0,y1],f)+chain('y',hi+f*2,[-S0,0,h,h+F,y1],f)+level(hi+f*3.5,h,lv(0),f)+level(hi+f*3.5,0,lv(h),f),'sec')}
+/* elevation seen from inside the room, with the adjoining walls, floor and ceiling in section */
+function elevation(i,side,sc,num){const keys=[],r=D.rooms[i],L=line(r,side),h=roomH(r),gap=Math.max(0,H()-h),mir=side==='bottom'||side==='left',X=(p,w=0)=>mir?L.len-p-w:p,f=sc*.22,S0=SLAB(),F=FLB(),wet=tileOf(r).wet;
+ const ends={top:['left','right'],right:['top','bottom'],bottom:['right','left'],left:['bottom','top']}[side],[wl,wr]=ends.map(e=>wallAt(i,e,L.c-OUT[side]*5)),tl=wl.t,tr=wr.t,W0=L.len+tl+tr,top=-gap-S0,bot=h+F+S0;
+ let g=pats(f)+rect([0,0,L.len,h],'#fff'),d='';const xm=[0,L.len],ym=[0,h],px=[0,L.len],notes=[];
+ if(wet){let t='';for(let x=20;x<L.len;x+=20)t+=`M${x} 0v${h}`;for(let y=h-20;y>0;y-=20)t+=`M0 ${y}h${L.len}`;g+=`<path d="${t}" stroke="#c9d5d8" stroke-width="${f*.07}"/>`;
+  g+=`<path d="M4 ${h-22}V${h-4}H22" stroke="${RED}" stroke-width="${f*.25}" fill="none"/>`;notes.push({x:12,y:h-4,t:['תחילת חיפוי','אריח 20×20 (הצעה)']})}
+ g+=rect([0,0,L.len,h],'none',`stroke="#111" stroke-width="${f*.18}"`)+rect([-tl,-gap,tl,h+gap+F],`url(#p-${wl.m})`,`stroke="#111" stroke-width="${f*.16}"`)+rect([L.len,-gap,tr,h+gap+F],`url(#p-${wr.m})`,`stroke="#111" stroke-width="${f*.16}"`)
+  +rect([-tl,top,W0,S0],'url(#p-conc)')+rect([-tl,h,W0,F],'url(#p-gyp)',`stroke="#111" stroke-width="${f*.12}"`)+rect([-tl,h+F,W0,S0],'url(#p-conc)');
+ if(gap){g+=rect([0,-gap,L.len,gap],'#e6e6e6',`stroke="#111" stroke-width="${f*.12}"`);notes.push({x:L.len-10,y:-gap/2,t:['הנמכת תקרה '+gap+' ס״מ']})}
+ for(const o of opensOn(i,side)){const x=X(o.pos,o.width),y=h-o.sill-o.height;g+=rect([x,y,o.width,o.height],'#fff',`stroke="#111" stroke-width="${f*.18}"`)+rect([x+5,y+5,o.width-10,o.height-(o.sill?10:5)],'none',`stroke="#111" stroke-width="${f*.08}"`)
+   +(o.id[0]==='W'?`<path d="M${x+o.width/2} ${y+5}v${o.height-10}" stroke="#111" stroke-width="${f*.08}"/>`:`<path d="M${x+5} ${y+5}L${x+o.width-5} ${y+o.height/2}L${x+5} ${h}" fill="none" stroke="#888" stroke-width="${f*.07}" stroke-dasharray="${f*.5} ${f*.3}"/>`)
+   +txt(x+o.width/2,y+f*2,code(o)+' '+o.width+'/'+o.height,f*.9,RED,false,700)+txt(x+o.width/2,y+f*3.2,uk(o),f*.8,RED);xm.push(x,x+o.width);ym.push(y,y+o.height);
+   notes.push({x:x+o.width-6,y:y+o.height*.6,t:[o.id[0]==='W'?'חלון אלומיניום '+code(o):'דלת '+code(o),o.id[0]==='W'?'לפי רשימת אלומיניום':'לפי רשימת דלתות']})}
+ for(const u of D.units)if(u.room-1===i&&u.side===side){const x=X(u.pos,u.width),y=h-u.z-u.height;g+=unitFace(u,x,y,f);xm.push(x,x+u.width);ym.push(y,y+u.height);
+   notes.push({x:x+u.width*.75,y:y+u.height*.3,t:[UT[u.type]+' '+u.width+'×'+u.height,'עומק '+u.depth+' · דגם לבחירה']})}
+ /* units on the adjoining walls appear in profile */
+ for(const[e,at0]of[[ends[0],0],[ends[1],1]])for(const u of D.units)if(u.room-1===i&&u.side===e){const E=line(r,e),corner=hz(side)?(side==='top'?u.pos:E.len-u.pos-u.width):(side==='left'?u.pos:E.len-u.pos-u.width);
+   if(corner<=15){const x=at0?L.len-u.depth:0,y=h-u.z-u.height;g+=rect([x,y,u.depth,u.height],'none',`stroke="#555" stroke-width="${f*.1}" stroke-dasharray="${f*.8} ${f*.3}"`)+txt(x+u.depth/2,y-f*.4,UT[u.type]+' (בצד)',f*.7,'#555');xm.push(at0?x:u.depth);ym.push(y)}}
  let n=0;for(const q of D.points)if(q.type!=='build'&&q.type!=='light'){const w=hz(side)?q.y:q.x,al=(hz(side)?q.x:q.y)-L.a;
-  if(Math.abs(w-L.c)<=2&&al>=0&&al<=L.len){n++;const x=X(al),y=h-q.z;px.push(x);ym.push(y);g+=`<circle cx="${x}" cy="${y}" r="${f*.55}" fill="${['cold','drain'].includes(q.type)?BLUE:RED}"/><text x="${x}" y="${y+f*.28}" font-size="${f*.75}" fill="#fff" text-anchor="middle">${n}</text>`;keys.push(n+'. '+PT[q.type]+' h='+q.z)}}
- d+=chain('x',h+f*1.7,xm,f)+(n?chain('x',h+f*4,px,f*.9,RED):'')+chain('y',-f*1.5,ym,f)+chain('y',L.len+f*1.7,[0,h],f)+level(L.len+f*3,h,lv(0),f*.8)+level(L.len+f*3,0,lv(h),f*.8);
- return`<div><h3>חזית ${num} – קיר ${S[side]}</h3>`+svgAt(sc,[-f*3.8,-f*1.5,L.len+f*11.5,h+f*(n?7:5)],g+d,'el')+`<p>${esc(keys.join(' · '))}</p></div>`}
+  if(Math.abs(w-L.c)<=2&&al>=0&&al<=L.len){n++;const x=X(al),y=h-q.z;px.push(x);ym.push(y);g+=`<circle cx="${x}" cy="${y}" r="${f*.6}" fill="${['cold','drain'].includes(q.type)?BLUE:RED}"/><text x="${x}" y="${y+f*.28}" font-size="${f*.75}" fill="#fff" text-anchor="middle">${n}</text>`;keys.push(n+'. '+PT[q.type]+' h='+q.z)}}
+ notes.push({x:L.len*.12,y:h*.12,t:wet?['חיפוי קרמיקה לקירות','גוון לבחירת המזמין']:['גמר קיר','לבחירת המזמין']},{x:L.len*.3,y:h+F/2,t:[tileOf(r).name+' '+tileOf(r).s+'×'+tileOf(r).s,'מילוי וריצוף '+F+' ס״מ']},{x:L.len+tr/2,y:h*.3,t:[MAT[wr.m]||short(wr.m),'עובי '+tr+' ס״מ']},{x:L.len*.6,y:top+S0/2,t:['תקרת בטון (סכמטי)','עובי '+S0+' ס״מ']});
+ if(wet)notes.push({x:L.len-2,y:h-2,t:['איטום רצפה וקירות','לפי תקן ומפרט היועץ']});
+ const edge=L.len+tr;
+ d+=chain('x',top-f*1.4,[-tl,0,...xm,L.len+tr],f)+chain('x',top-f*3.6,[-tl,L.len+tr],f)+chain('x',bot+f*1.7,xm,f)+(n?chain('x',bot+f*4,px,f*.9,RED):'')+chain('y',-tl-f*1.5,ym,f)+chain('y',-tl-f*4,[top,...(gap?[-gap]:[]),0,h,h+F,bot],f)+chain('y',edge+f*1.6,[0,h],f)+level(edge+f*2.8,h,lv(0),f*.8)+level(edge+f*2.8,0,lv(h),f*.8);
+ return`<div><h3>חזית ${num} – קיר ${S[side]}</h3>`+svgAt(sc,[-tl-f*6,top-f*5,W0+f*30,bot-top+f*11],g+d+leaders(notes,edge+f*10,top,f),'el')+`<p>${esc(keys.join(' · '))}</p></div>`}
+const elevScale=(i,side)=>{const r=D.rooms[i],w=line(r,side).len+Math.max(+D.meta.tex,30)*2;return[20,25,50,75].find(k=>w*10/k+80<=314&&(roomH(r)+SLAB()*2+FLB()+Math.max(0,H()-roomH(r)))*10/k+38<=248)||100};
+/* enlarged plan of a wet room or kitchen */
+function roomPlan(i){const r=D.rooms[i],T=Math.max(+D.meta.tex,30),sc=[20,25,50,75].find(k=>(r.w+T*2)*10/k+40<=310&&(r.h+T*2)*10/k+40<=258)||100,f=sc*.22,t=tileOf(r);
+ let g=pats(f),d='';const th={},segs={};
+ for(const side of Object.keys(S)){segs[side]=segments(i,side);th[side]=Math.max(...segs[side].map(s=>s.t))}
+ for(const side of Object.keys(S)){const L=line(r,side);for(const s of segs[side]){const a=s.a===L.a?s.a-th[hz(side)?'left':'top']:s.a,b=s.b===L.a+L.len?s.b+th[hz(side)?'right':'bottom']:s.b;g+=rect(strip(i,side,a,b,s.t),`url(#p-${s.m})`,`stroke="#111" stroke-width="${f*.16}"`)}}
+ g+=rect([r.x,r.y,r.w,r.h],'#fff',`stroke="#111" stroke-width="${f*.16}"`);
+ let grid='';for(let x=r.x+t.s;x<r.x+r.w;x+=t.s)grid+=`M${x} ${r.y}v${r.h}`;for(let y=r.y+t.s;y<r.y+r.h;y+=t.s)grid+=`M${r.x} ${y}h${r.w}`;
+ g+=`<path d="${grid}" stroke="#ccc" stroke-width="${f*.06}" fill="none"/><path d="M${r.x+5} ${r.y+r.h-30}V${r.y+r.h-5}H${r.x+30}" stroke="${RED}" stroke-width="${f*.3}" fill="none"/>`+txt(r.x+30,r.y+r.h-f*2,'תחילת ריצוף',f*.8,RED);
+ for(const u of D.units)if(u.room-1===i){g+=unitPlan(u,f,false);const q=unitRect(u);if(u.type!=='upper')g+=txt(q[0]+q[2]/2,q[1]+q[3]/2-f*.3,UT[u.type],f*.8)+txt(q[0]+q[2]/2,q[1]+q[3]/2+f*.9,u.width+'×'+u.depth,f*.8)}
+ for(const side of Object.keys(S)){const L=line(r,side),h=hz(side),into=-OUT[side],ax=h?'x':'y',out=(k)=>L.c+OUT[side]*(th[side]+f*k),ops=opensOn(i,side),marks=[L.a,L.a+L.len];
+  for(const o of ops){const s=L.a+o.pos,w=wallAt(i,side,s+o.width/2).t,P=(u,v)=>h?`${u} ${L.c+v*into}`:`${L.c+v*into} ${u}`;
+   g+=rect(strip(i,side,s,s+o.width,w),'#fff',`stroke="#111" stroke-width="${f*.12}"`)+(o.id[0]==='W'?`<path d="M${P(s,-w/2)}L${P(s+o.width,-w/2)}" stroke="#111" stroke-width="${f*.1}"/>`:'');
+   g+=txt(h?s+o.width/2:L.c+OUT[side]*f*-1.2,h?L.c-OUT[side]*f*1.2:s+o.width/2,code(o)+' '+o.width+'/'+o.height,f*.75,RED,!h);marks.push(s,s+o.width)}
+  const um=[];for(const u of D.units)if(u.room-1===i&&u.side===side)um.push(L.a+u.pos,L.a+u.pos+u.width);
+  const pm=D.points.filter(q=>['cold','hot','drain'].includes(q.type)).map(q=>sideOf(q)).filter(w=>w&&w.i===i&&w.side===side).map(w=>w.along);
+  let k=1.8;if(marks.length>2){d+=chain(ax,out(k),marks,f*.9);k+=2.3}if(um.length){d+=chain(ax,out(k),[L.a,L.a+L.len,...um],f*.9,'#333');k+=2.3}if(pm.length){d+=chain(ax,out(k),[L.a,L.a+L.len,...pm],f*.85,BLUE);k+=2.3}
+  d+=chain(ax,out(k),[L.a-th[h?'left':'top'],L.a,L.a+L.len,L.a+L.len+th[h?'right':'bottom']],f)}
+ const cx=r.x+r.w/2,cy=r.y+r.h/2,R=f*1.3;d+=chain('x',cy+f*7.5,[r.x,r.x+r.w],f)+chain('y',cx+f*8,[r.y,r.y+r.h],f);
+ [[0,-1],[1,0],[0,1],[-1,0]].forEach(([a,b],k)=>{const x=cx+a*R*2,y=cy+b*R*2;d+=`<path d="M${x+a*R*1.7} ${y+b*R*1.7}L${x+b*R*.8+a*R*.6} ${y+a*R*.8+b*R*.6}L${x-b*R*.8+a*R*.6} ${y-a*R*.8+b*R*.6}Z" fill="#111"/><circle cx="${x}" cy="${y}" r="${R*.8}" fill="#fff" stroke="#111" stroke-width="${f*.1}"/>`+txt(x,y+f*.4,String(k+1),f,'#111',false,700)});
+ const M=Object.fromEntries(Object.keys(S).map(s=>[s,th[s]+f*12]));
+ return`<div class="scale" data-sc="${sc}"></div>`+svgAt(sc,[r.x-M.left,r.y-M.top,r.w+M.left+M.right,r.h+M.top+M.bottom],g+d,'plan')}
 /* quantities for pricing: an estimate from the entered sizes */
 function quantities(){const m=v=>(v/1e4).toFixed(1);let F=0,P=0,T=0;const rows=D.rooms.map((r,i)=>{const h=roomH(r),ops=Object.keys(S).flatMap(s=>opensOn(i,s)),wall=Math.max(0,2*(r.w+r.h)*h-ops.reduce((s,o)=>s+o.width*o.height,0)),wet=/רחצה|שירותים/.test(r.name);F+=r.w*r.h;if(wet)T+=wall;else P+=wall;
   return[r.name,m(r.w*r.h),wet?'—':m(wall),wet?m(wall):'—',((2*(r.w+r.h)-ops.filter(o=>o.sill===0).reduce((s,o)=>s+o.width,0))/100).toFixed(1)]});
@@ -199,14 +277,16 @@ function makeSheets(){
  add('CEIL_0','תוכנית תקרה ומאור',plan({pts:ce,mode:'ceil'}),symKey(ce)+lightTable(),TRADE.ceil);
  add('ELECT_0','תוכנית חשמל ותקשורת',plan({pts:el,mode:'points'}),symKey(el),TRADE.elect);
  add('INST_0','תוכנית אינסטלציה',plan({pts:w,mode:'points'}),symKey(w),TRADE.inst);
- add('SEC_1','חתך א–א',section('x',+D.meta.cx),'',['עובי התקרה והרצפה סכמטי.']);
- add('SEC_2','חתך ב–ב',section('y',+D.meta.cy),'',['עובי התקרה והרצפה סכמטי.']);
- /* elevations two per sheet at the largest scale that fits, with a key plan */
- for(const[key,id,t]of[['bath','BATH','פריסת אמבטיה'],['kit','KIT','פריסת מטבח']]){const i=D.meta[key];if(i==null)continue;const r=D.rooms[i],sides=['top','right','bottom','left'];
-  const kf=Math.max(r.w,r.h)/14,kp=`<h4>מפתח חזיתות</h4><svg viewBox="${-kf*2} ${-kf*2} ${r.w+kf*4} ${r.h+kf*4}" style="width:100%;max-height:45mm"><rect width="${r.w}" height="${r.h}" fill="#fff" stroke="#111" stroke-width="${kf*.4}"/>${[[r.w/2,kf*1.6],[r.w-kf*1.6,r.h/2],[r.w/2,r.h-kf*1.6],[kf*1.6,r.h/2]].map(([x,y],k)=>`<circle cx="${x}" cy="${y}" r="${kf}" fill="#fff" stroke="#111" stroke-width="${kf*.12}"/>`+txt(x,y+kf*.4,String(k+1),kf*1.2)).join('')}</svg>`;
-  for(const p of[0,1]){const two=sides.slice(p*2,p*2+2),ws=two.map(s=>line(r,s).len+170),hh=roomH(r)+90,
-    sc=[20,25,50,75,100].find(k=>((ws[0]+ws[1])*10/k<=316&&hh*10/k<=240)||(Math.max(...ws)*10/k<=316&&hh*2*10/k<=262))||100,stack=(ws[0]+ws[1])*10/sc>316;
-   add(id+'_'+(p+1),t+' – '+r.name,`<div class="scale" data-sc="${sc}"></div><div class="pair" style="${stack?'flex-direction:column;align-items:center':''}">${two.map((s,k)=>elevation(i,s,sc,p*2+k+1)).join('')}</div>`,kp,['חיפוי, ארונות וכלים לבחירת המזמין. לאמת מידות לפני הזמנת נגרות.'])}}
+ add('SEC_1','חתך א–א',section('x',+D.meta.cx),'',['עובי תקרה ורצפה לפי ההנחה שהוזנה – לאימות בשטח.']);
+ add('SEC_2','חתך ב–ב',section('y',+D.meta.cy),'',['עובי תקרה ורצפה לפי ההנחה שהוזנה – לאימות בשטח.']);
+ /* kitchen and bathroom: enlarged plan, then one large elevation per sheet */
+ for(const[key,id,t]of[['bath','BATH','אמבטיה'],['kit','KIT','מטבח']]){const i=D.meta[key];if(i==null)continue;const r=D.rooms[i],sides=['top','right','bottom','left'];
+  const kf=Math.max(r.w,r.h)/14,kp=n=>`<h4>מפתח חזיתות</h4><svg viewBox="${-kf*2} ${-kf*2} ${r.w+kf*4} ${r.h+kf*4}" style="width:100%;max-height:40mm"><rect width="${r.w}" height="${r.h}" fill="#fff" stroke="#111" stroke-width="${kf*.4}"/>${[[r.w/2,kf*1.6],[r.w-kf*1.6,r.h/2],[r.w/2,r.h-kf*1.6],[kf*1.6,r.h/2]].map(([x,y],k)=>`<circle cx="${x}" cy="${y}" r="${kf}" fill="${k+1===n?'#ffb489':'#fff'}" stroke="#111" stroke-width="${kf*.12}"/>`+txt(x,y+kf*.4,String(k+1),kf*1.2)).join('')}</svg>`;
+  const area=s=>(line(r,s).len*roomH(r)-opensOn(i,s).reduce((a,o)=>a+o.width*o.height,0))/1e4,wet=tileOf(r).wet;
+  const q=wet?'<h4>כמויות חיפוי וריצוף</h4>'+tbl(['אזור','מ״ר','כולל פחת'],[...sides.map((s,k)=>['חזית '+(k+1),area(s)]),['ריצוף',r.w*r.h/1e4]].map(([n,a])=>[n,a.toFixed(1),(a*1.1).toFixed(1)])):'';
+  const note=['קו מקווקו = ארון עליון.','חיפוי, ארונות וכלים לבחירת המזמין. לאמת מידות לפני הזמנת נגרות.','המידות לקירות לפני חיפוי.'];
+  add(id+'_0','תוכנית מוגדלת – '+r.name,roomPlan(i),q+symKey(D.points.filter(p=>['cold','hot','drain'].includes(p.type))),note);
+  sides.forEach((s,k)=>{const sc=elevScale(i,s);add(id+'_'+(k+1),'פריסת '+t+' – חזית '+(k+1),`<div class="scale" data-sc="${sc}"></div><div class="pair">${elevation(i,s,sc,k+1)}</div>`,kp(k+1),note)})}
  for(const[kind,id,t]of[['W','ALUM','רשימת אלומיניום'],['D','DOOR','רשימת דלתות']]){const c=cards(kind);for(let k=0;k<c.length;k+=4)add(id+'_'+(k/4+1),t,`<div class="cards">${c.slice(k,k+4).map(card).join('')}</div>`)}
  add('QTY','כמויות לתמחור',quantities());
  if(img.length)add('3D','הדמיה להמחשה',`<div class="shots">${img.map(u=>`<img src="${u}" alt="הדמיית תלת ממד">`).join('')}</div>`,'',['הריהוט הנייד והגוונים להמחשה בלבד.']);
