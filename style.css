@@ -62,3 +62,6 @@ th{border:1px solid #999;padding:2px 8px;background:var(--g);text-align:right}.s
  .sheet aside{font-size:7pt;overflow:hidden}.tb{margin-top:auto;font-size:7.5pt}.tb b.big{font-size:13pt}.tb table{font-size:6pt}.tb td,.tb th{height:3.2mm}.tb .fine{font-size:6pt}
  .cards{grid-template-columns:repeat(4,1fr);gap:3mm}.item{font-size:7.5pt}.item svg{width:100%;max-height:105mm}
  .cover img{max-height:120mm}.cover table{font-size:9pt}.pair{flex-wrap:nowrap}.pair h3{margin:0;font-size:10pt}.pair p{font-size:7pt;margin:0;max-width:140mm}}
+
+.details{flex-wrap:wrap!important}.details h3{font-size:10pt;margin:0}
+@media print{.details{display:grid!important;grid-template-columns:1fr 1fr;gap:4mm}.details svg.dr{width:150mm;height:80.8mm}}
