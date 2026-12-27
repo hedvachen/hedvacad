@@ -3,26 +3,9 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const S={top:'עליון',bottom:'תחתון',left:'שמאל',right:'ימין'};
 const PT={build:'קיר חדש',sock:'שקע',sw:'מפסק',com:'תקשורת',light:'תאורה',cold:'מים קרים',hot:'מים חמים',drain:'ניקוז'};
 const UT={base:'ארון תחתון',upper:'ארון עליון',tall:'ארון גבוה',appl:'מכשיר',vanity:'ארון כיור',bath:'אמבטיה / מקלחון',wc:'אסלה'};
-const COLS={rooms:[['name','חדר'],['x','X'],['y','Y'],['w','רוחב'],['h','אורך'],['ceil','תקרה']],
-openings:[['id','קוד'],['room','מס׳ חדר'],['side','קיר',S],['pos','מרחק'],['width','רוחב'],['height','גובה'],['sill','סף']],
-points:[['type','סוג',PT],['id','קוד'],['x','X'],['y','Y'],['x2','X2'],['y2','Y2'],['z','גובה']],
-units:[['type','סוג',UT],['room','מס׳ חדר'],['side','קיר',S],['pos','מרחק'],['width','רוחב'],['depth','עומק'],['z','תחתית'],['height','גובה']]};
-const NEW={rooms:{name:'חדר',x:0,y:0,w:300,h:300,ceil:''},openings:{id:'P1',room:1,side:'top',pos:50,width:80,height:210,sill:0},
-points:{type:'sock',id:'',x:100,y:0,x2:'',y2:'',z:30},units:{type:'base',room:1,side:'top',pos:0,width:60,depth:60,z:0,height:90}};
 let D={rooms:[],openings:[],points:[],units:[],meta:{}};
 const num=v=>typeof v==='number'&&Number.isFinite(v),hz=s=>s==='top'||s==='bottom';
 const H=()=>+D.meta.ceil||0,roomH=r=>num(r.ceil)&&r.ceil>0?r.ceil:H();
-function store(){try{localStorage.setItem('hc',JSON.stringify(D))}catch(e){}}
-function changed(){$('out').innerHTML='';$('print').disabled=true;store();rooms3();selects()}
-function draw(){for(const k in COLS){const cols=COLS[k];$(k).innerHTML='<tr><th>#</th>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr>'+D[k].map((r,i)=>'<tr><td>'+(i+1)+'</td>'+cols.map(([f,label,opts])=>{const a=`data-t="${k}" data-i="${i}" data-f="${f}" aria-label="${label}"`;
- return '<td>'+(opts?`<select ${a}>`+Object.entries(opts).map(([v,n])=>`<option value="${v}"${r[f]===v?' selected':''}>${n}</option>`).join('')+'</select>':`<input ${a} class="${f==='name'?'n':''}" value="${esc(r[f])}">`)+'</td>'}).join('')+`<td><button data-del="${k}" data-i="${i}" aria-label="מחיקה">✕</button></td></tr>`).join('')}
- $('proj').value=D.meta.proj||'';$('ceil').value=D.meta.ceil||'';$('cx').value=D.meta.cx??'';$('cy').value=D.meta.cy??'';selects();rooms3()}
-function selects(){for(const id of ['bath','kit']){const re=id==='bath'?/רחצה|אמבט/:/מטבח/;let v=D.meta[id];if(!D.rooms[v]){v=D.rooms.findIndex(r=>re.test(r.name));if(v<0)v=0}
- $(id).innerHTML=D.rooms.map((r,i)=>`<option value="${i}"${i===+v?' selected':''}>${i+1}. ${esc(r.name)}</option>`).join('')}}
-document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
- if(d.f){D[d.t][d.i][d.f]=['name','id','type','side'].includes(d.f)?t.value:(t.value.trim()===''?'':+t.value);changed()}
- else if(['proj','ceil','cx','cy','bath','kit'].includes(t.id)){D.meta[t.id]=t.value;changed()}});
-document.addEventListener('click',e=>{const d=e.target.dataset;if(d.add){D[d.add].push({...NEW[d.add]});draw();changed()}if(d.del){D[d.del].splice(+d.i,1);draw();changed()}});
 /* wall line of a room side: fixed coordinate and start */
 function line(r,side){return hz(side)?{c:side==='top'?r.y:r.y+r.h,a:r.x,len:r.w}:{c:side==='left'?r.x:r.x+r.w,a:r.y,len:r.h}}
 /* openings on a wall, including those declared by the neighbouring room */
@@ -73,11 +56,9 @@ function problems(){const p=[];if(!D.rooms.length)p.push('אין חדרים');if
  D.units.forEach((u,n)=>{const r=D.rooms[u.room-1];if(!r||![u.pos,u.width,u.depth,u.z,u.height].every(num))p.push('ריהוט '+(n+1)+': נתון חסר');else if(u.pos<0||u.pos+u.width>line(r,u.side).len||u.z+u.height>roomH(r))p.push('ריהוט '+(n+1)+': חורג מהקיר')});
  D.points.forEach((q,n)=>{if(![q.x,q.y].every(num)||(q.type==='build'&&![q.x2,q.y2].every(num)))p.push('פריט '+(n+1)+' בטבלה 3: חסר מיקום')});
  if(D.meta.cx===''||D.meta.cx==null||D.meta.cy===''||D.meta.cy==null)p.push('חסר מיקום לחתכים');return p}
-$('agree').onchange=e=>{$('make').disabled=!e.target.checked;if(!e.target.checked){$('out').innerHTML='';$('print').disabled=true}};
-$('print').onclick=()=>print();
-$('make').onclick=()=>{D.meta.bath=$('bath').value;D.meta.kit=$('kit').value;const p=problems();$('err').textContent=p.join(' · ');$('out').innerHTML='';$('print').disabled=true;if(p.length)return;
+function makeSheets(){
  const date=new Date().toLocaleDateString('he-IL');
- const sheet=(n,t,body)=>`<div class="sheet"><b>${esc(D.meta.proj||'פרויקט')} | ${n} ${t} | ${date} | ס״מ, לא בקנה מידה</b>${body}<div class="stamp">לתיאום ולתמחור בלבד, לא לביצוע. הוכן לפי מידות ובקשות שמסר הלקוח, ללא מדידה בשטח. לפני ביצוע נדרשים אימות מידות ובדיקת אנשי מקצוע מוסמכים.</div></div>`;
+ const sheet=(n,t,body)=>`<div class="sheet"><b>${esc(D.meta.proj||'פרויקט')} | ${n} ${t} | ${date} | ס״מ, לא בקנה מידה</b>${body}<div class="stamp">לתיאום ולתמחור בלבד, לא לביצוע. הוכן לפי מידות ובקשות שמסר הלקוח, ללא מדידה בשטח. לפני ביצוע נדרשים אימות מידות ובדיקת אנשי מקצוע מוסמכים. מיקומי שקעים, תאורה, מים וריהוט הם הצעה אוטומטית ולאישור.</div></div>`;
  const pts=ts=>D.points.filter(q=>ts.includes(q.type));
  const list=l=>l.length?tbl(['קוד','סוג','X','Y','גובה'],l.map(q=>[q.id||'—',PT[q.type],q.x,q.y,q.z])):'<p>לא הוגדרו נקודות.</p>';
  const b=pts(['build']),e=pts(['sock','sw','com','light']),w=pts(['cold','hot','drain']);
@@ -85,8 +66,9 @@ $('make').onclick=()=>{D.meta.bath=$('bath').value;D.meta.kit=$('kit').value;con
  +sheet('02','חשמל ותאורה',plan({pts:e})+list(e))+sheet('03','אינסטלציה',plan({pts:w})+list(w))
  +sheet('04','תקרות',plan({pts:pts(['light']),ceil:true}))
  +sheet('05','חתך א׳',section('x',+D.meta.cx))+sheet('06','חתך ב׳',section('y',+D.meta.cy));
- for(const[n,id,t]of[['07','bath','פריסת אמבטיה'],['08','kit','פריסת מטבח']]){const i=+D.meta[id];out+=sheet(n,t+' – '+esc(D.rooms[i].name),`<div class="walls">${Object.keys(S).map(s=>elevation(i,s)).join('')}</div>`)}
- $('out').innerHTML=out;$('print').disabled=false;$('out').scrollIntoView()};
+ for(const[n,id,t]of[['07','bath','פריסת אמבטיה'],['08','kit','פריסת מטבח']]){const i=D.meta[id];if(i==null)continue;out+=sheet(n,t+' – '+esc(D.rooms[i].name),`<div class="walls">${Object.keys(S).map(s=>elevation(i,s)).join('')}</div>`)}
+ $('out').innerHTML=out;
+}
 /* ---------- 3D ---------- */
 let scene,cam,ren,group,ang=.7,tilt=.9,drag=null;
 function init3(){try{ren=new THREE.WebGLRenderer({canvas:$('v3'),antialias:true,alpha:true})}catch(e){$('v3').replaceWith('תצוגת תלת־ממד אינה נתמכת במכשיר זה.');return}
@@ -107,13 +89,3 @@ function rooms3(){if(!group)return;group.children.forEach(m=>{m.geometry.dispose
 function view(){if(!ren||!D.rooms.length){ren&&ren.clear();return}const c=$('v3'),w=c.clientWidth,h=c.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
  const[x0,y0,x1,y1]=bounds(),mx=(x0+x1)/2,my=(y0+y1)/2,d=Math.max(x1-x0,y1-y0)*1.6/Math.min(1,cam.aspect*1.1)+300;
  cam.position.set(mx+d*Math.cos(tilt)*Math.sin(ang),d*Math.sin(tilt),my+d*Math.cos(tilt)*Math.cos(ang));cam.lookAt(mx,0,my);ren.render(scene,cam)}
-/* ---------- files and demo ---------- */
-function load(o){if(!o||!['rooms','openings','points','units'].every(k=>Array.isArray(o[k])&&o[k].every(r=>r&&typeof r==='object')))throw 0;D={rooms:o.rooms,openings:o.openings,points:o.points,units:o.units,meta:o.meta||{}};draw();changed()}
-$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='project.json';a.click();URL.revokeObjectURL(a.href)};
-$('load').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()));$('err').textContent=''}catch(x){$('err').textContent='קובץ הפרויקט לא נפתח.'}};
-$('demo').onclick=()=>{const R=(name,x,y,w,h,ceil='')=>({name,x,y,w,h,ceil}),O=(id,room,side,pos,width,height,sill)=>({id,room,side,pos,width,height,sill}),P=(type,id,x,y,z,x2='',y2='')=>({type,id,x,y,x2,y2,z}),U=(type,room,side,pos,width,depth,z,height)=>({type,room,side,pos,width,depth,z,height});
- load({meta:{proj:'דירת דוגמה',ceil:280,cx:150,cy:180},rooms:[R('סלון ומטבח',0,0,520,400),R('חדר רחצה',530,0,200,240,250),R('חדר שינה',530,250,320,300)],
- openings:[O('D1',1,'bottom',60,90,210,0),O('D2',2,'left',150,80,210,0),O('D3',3,'left',40,80,210,0),O('W1',1,'left',120,160,130,90),O('W2',2,'right',60,80,60,160),O('W3',3,'right',80,140,120,100)],
- points:[P('build','B1',300,280,'',300,400),P('sock','S1',120,0,110),P('sock','S2',300,0,110),P('sw','K1',160,400,110),P('light','L1',260,200,280),P('light','L2',630,120,250),P('light','L3',690,400,280),P('cold','C1',230,0,55),P('hot','H1',250,0,55),P('drain','N1',240,0,40),P('cold','C2',600,0,60),P('hot','H2',620,0,60),P('drain','N2',610,0,45)],
- units:[U('tall',1,'top',0,70,65,0,220),U('base',1,'top',70,300,60,0,90),U('upper',1,'top',70,300,35,150,75),U('vanity',2,'top',30,90,50,40,45),U('wc',2,'top',140,40,65,0,42),U('bath',2,'bottom',0,170,75,0,55)]})};
-init3();try{const s=JSON.parse(localStorage.getItem('hc'));if(s)load(s);else draw()}catch(e){draw()}

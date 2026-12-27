@@ -1,20 +1,10 @@
 <!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HedvaCAD – סט תוכניות בסיסי</title><link rel="stylesheet" href="style.css"></head><body><main>
-<h1>HedvaCAD – סט תוכניות בסיסי</h1>
-<section><p>בנייה, חשמל, אינסטלציה, תקרות, שני חתכים, פריסת אמבטיה ופריסת מטבח, ומודל תלת־ממד.</p>
-<p><b>הסט מיועד לתיאום ולתמחור, לא לביצוע.</b> <a href="terms.html">תנאי שימוש</a></p>
-<button id="demo">טעינת דוגמה</button> <button id="save">שמירת פרויקט</button> <label>פתיחת פרויקט <input type="file" id="load" accept=".json"></label></section>
-<section><h2>1. חדרים (ס״מ)</h2><p>X,Y: הפינה השמאלית העליונה של פנים החדר. "תקרה": רק אם יש הנמכה.</p><div class="x"><table id="rooms"></table></div><button data-add="rooms">+ חדר</button></section>
-<section><h2>2. פתחים</h2><p>"מרחק": משמאל, או מלמעלה.</p><div class="x"><table id="openings"></table></div><button data-add="openings">+ פתח</button></section>
-<section><h2>3. קירות חדשים, חשמל ואינסטלציה</h2><p>X,Y על גבי התוכנית. X2,Y2 רק לקיר חדש. "גובה" מהרצפה.</p><div class="x"><table id="points"></table></div><button data-add="points">+ פריט</button></section>
-<section><h2>4. ריהוט וארונות (לפריסות)</h2><p>"מרחק" לאורך הקיר, כמו בפתחים. "תחתית": גובה מהרצפה.</p><div class="x"><table id="units"></table></div><button data-add="units">+ פריט</button></section>
-<section><h2>5. מודל תלת־ממד</h2><canvas id="v3" aria-label="מודל תלת ממד סכמטי"></canvas><p>גרירה לסיבוב. מודל סכמטי להבנת החלל בלבד.</p></section>
-<section><h2>6. הפקה</h2>
-<p><input id="proj" placeholder="שם הפרויקט"> <label>גובה תקרה <input id="ceil" type="number" style="width:80px"></label></p>
-<p><label>חתך א׳ ב־X <input id="cx" type="number" style="width:80px"></label> <label>חתך ב׳ ב־Y <input id="cy" type="number" style="width:80px"></label></p>
-<p><label>פריסת אמבטיה <select id="bath"></select></label> <label>פריסת מטבח <select id="kit"></select></label></p>
-<p><label><input type="checkbox" id="agree"> קראתי את <a href="terms.html" target="_blank">תנאי השימוש</a> ואת <a href="privacy.html" target="_blank">מדיניות הפרטיות</a> ואני מסכים/ה להם</label></p>
-<button class="p" id="make" disabled>הפקת הסט</button> <button id="print" disabled>הדפסה / PDF</button><p id="err" role="alert"></p></section>
+<meta name="theme-color" content="#0d0d0d"><title>HedvaCAD – סט תוכניות לשיפוץ</title><link rel="stylesheet" href="style.css"></head><body>
+<header><b>Hedva<i>CAD</i></b><button id="reset" class="link">התחלה מחדש</button></header>
+<div class="track"><div id="bar"></div></div>
+<main><p id="stepname"></p><div id="screen"></div><div id="mini" class="mini" hidden></div>
+<p id="err" role="alert"></p><nav><button id="back">חזרה</button><button id="next" class="p">המשך</button></nav>
+<section id="model" hidden><h2>הדירה בתלת־ממד</h2><canvas id="v3" aria-label="מודל תלת ממד סכמטי"></canvas><p class="hint">גוררים כדי לסובב. להמחשה בלבד.</p></section>
 <div id="out"></div></main>
 <footer><a href="terms.html">תנאי שימוש</a><a href="privacy.html">פרטיות</a><a href="cancel.html">ביטול עסקה</a><a href="accessibility.html">נגישות</a></footer>
-<script src="three.min.js"></script><script src="app.js"></script></body></html>
+<script src="three.min.js"></script><script src="engine.js"></script><script src="ui.js"></script></body></html>
