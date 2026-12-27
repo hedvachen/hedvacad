@@ -76,7 +76,9 @@ function plan({pts=[],mode='walls',cuts=false}={}){const[x0,y0,x1,y1]=outer();
   g+=o.id[0]==='W'?ln(`M${P(s,0)}L${P(s+o.width,0)}M${P(s,-t/2)}L${P(s+o.width,-t/2)}M${P(s,-t)}L${P(s+o.width,-t)}`)
    :ln(`M${P(s,0)}L${P(s,o.width)}`,.28)+`<path d="M${P(s,o.width)}Q${P(s+o.width,o.width)} ${P(s+o.width,0)}" stroke="#777" stroke-width="${f*.1}" fill="none" stroke-dasharray="${f*.5} ${f*.3}"/>`;
   if(mode==='walls'||mode==='demolish'||mode==='exist'){const mid=s+o.width/2,v=f*(h?(into>0?3.6:5.6):6.4)*into;tags+=h?tag(mid,L.c+v,o,f):tag(L.c+v,mid-f,o,f)}}
- if(['walls','floor','points','preview'].includes(mode))for(const u of D.units)g+=unitPlan(u,f,mode==='walls'&&!['wc','vanity','bath'].includes(u.type));
+ if(['walls','floor','points','preview','furn','ac'].includes(mode))for(const u of D.units)g+=unitPlan(u,f,mode==='walls'&&!['wc','vanity','bath'].includes(u.type));
+ if(mode==='furn')for(const it of furniture())g+=furnDraw(it,f);
+ if(mode==='ac')for(const a of acUnits()){const[x,y,w,h]=a.q;g+=rect(a.q,'#dbe9f7',`stroke="${BLUE}" stroke-width="${f*.18}"`)+txt(x+w/2,y+h/2+f*.3,'מזגן',f*.75,BLUE,h>w)}
  /* thickness of every partition */
  D.rooms.forEach((r,i)=>{for(const side of Object.keys(S))for(const q of segments(i,side))if(q.j>i&&q.b-q.a>f*4){const c=line(r,side).c,m=q.a+(q.b-q.a)*.22;g+=chain(hz(side)?'y':'x',m,[c,c+OUT[side]*q.t],f*.85)}});
  /* rooms: name, area, level, clear dimensions */
@@ -144,6 +146,8 @@ function leaders(items,colX,y0,f,side=1,y1=Infinity){items=[...items].sort((a,b)
 /* what each plan sheet has to tell the builder, pinned to the element */
 function planNotes(mode,pts){const out=[],add=(x,y,...t)=>out.push({x,y,t});
  const walls=()=>{const seen={};D.rooms.forEach((r,i)=>{for(const side of Object.keys(S))for(const q of segments(i,side)){const k=q.m+q.t;if(seen[k])continue;seen[k]=1;const c=line(r,side).c+OUT[side]*q.t/2,u=q.a+(q.b-q.a)*.85;add(hz(side)?u:c,hz(side)?c:u,MAT[q.m]||q.m,'עובי '+q.t+' ס״מ')}})};
+ if(mode==='furn')for(const x of furniture())add(x.q[0]+x.q[2]*.7,x.q[1]+x.q[3]*.3,x.t+' (הצעה)',x.w+'×'+x.d+' ס״מ',D.rooms[x.i].name);
+ if(mode==='ac')for(const a of acUnits())add(a.q[0]+a.q[2]/2,a.q[1]+a.q[3]/2,'מזגן עילי (הצעה) – '+D.rooms[a.i].name,'תחתית h='+a.h,'שקע ייעודי וניקוז בשיפוע','שטח חדר '+area(D.rooms[a.i].w*D.rooms[a.i].h)+' מ״ר');
  const at=(i,u,v)=>{const r=D.rooms[i];return[r.x+r.w*u,r.y+r.h*v]};
  if(mode==='exist'||mode==='walls')walls();
  if(mode==='exist')for(const o of D.openings){const r=D.rooms[o.room-1];if(!r)continue;const L=line(r,o.side),m=L.a+o.pos+o.width*.7;add(hz(o.side)?m:L.c,hz(o.side)?L.c:m,(o.id[0]==='W'?'חלון קיים ':'דלת קיימת ')+code(o),o.width+'/'+o.height,uk(o))}
@@ -280,6 +284,53 @@ function details(){const f=1.3,T='#111',R=(x,y,w,h,fill)=>rect([x,y,w,h],fill,`s
  out.push(box('פרט 4 – חלון בקיר חוץ (חתך אנכי)',R(20,2,20,14,'url(#p-conc)')+R(20,54,20,14,'url(#p-ext)')+R(27,16,6,5,'#bbb')+R(27,49,6,5,'#bbb')+`<path d="M29 21V49M31 21V49" stroke="${BLUE}" stroke-width=".5"/>`+R(17,51,11,3,'#ddd')+R(32,53,13,2.5,'#999')+
   lead([[30,8,'משקוף בטון'],[30,18,'מסגרת אלומיניום, לפי יצרן'],[31,35,'זיגוג'],[20,52,'אדן פנימי'],[42,54,'אדן חוץ בשיפוע'],[27,53,'איטום היקפי'],[36,62,'קיר חוץ']],62)));
  return`<div class="pair details">${out.join('')}</div>`}
+/* furniture and air-conditioning layouts: proposals only, placed clear of doors, openings and fixed units */
+const hit=(a,b)=>a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1];
+function wallBox(r,side,pos,w,d){return hz(side)?[r.x+pos,side==='top'?r.y:r.y+r.h-d,w,d]:[side==='left'?r.x:r.x+r.w-d,r.y+pos,d,w]}
+function furniture(){const out=[];D.rooms.forEach((r,i)=>{if(tileOf(r).wet)return;const n=r.name,busy=D.units.filter(u=>u.room===i+1).map(unitRect);
+  const doors=[],ops=[];for(const side of Object.keys(S))for(const o of opensOn(i,side)){const door=o.id[0]==='D';(door?doors:ops).push(wallBox(r,side,o.pos,o.width,door?o.width+10:5))}
+  for(const u of D.units)if(u.room===i+1){const q=unitRect(u);busy.push([q[0]-60,q[1]-60,q[2]+120,q[3]+120])}
+  const list=/שינה|הורים|ילד|ממ/.test(n)?[[/ילד|ממ/.test(n)?'מיטת יחיד':'מיטה זוגית',/ילד|ממ/.test(n)?90:160,200,'bed'],['ארון בגדים',150,60,'ward'],['שידה',50,45,'box']]:/סלון/.test(n)?[['ספה תלת מושבית',220,95,'sofa'],['מזנון',180,45,'box'],['שולחן אוכל',160,90,'table']]:/עבודה|משרד/.test(n)?[['שולחן עבודה',140,70,'box'],['ספרייה',120,35,'box']]:[];
+  for(const[t,w,d,k]of list){let done=false;
+   if(k==='table')for(let y=r.h-d-40;y>=40&&!done;y-=10)for(let x=50;x<=r.w-w-50;x+=10){const q=[r.x+x,r.y+y,w,d],c=[q[0]-20,q[1]-40,w+40,d+80];if([...doors,...busy].some(b=>hit(c,b)))continue;out.push({i,t,w,d,k,q,side:'top',pos:x});busy.push(c);done=true;break}
+   if(k==='table')continue;for(const strict of[true,false]){if(done||(!strict&&k==='ward'))break;for(const side of['top','left','right','bottom']){if(done)break;const len=hz(side)?r.w:r.h,across=hz(side)?r.h:r.w;if(w>len||d+60>across)continue;const gap=k==='table'?70:0;
+      for(let p=0;p<=len-w;p+=10){const q=wallBox(r,side,p,w,d);if(gap){q[hz(side)?1:0]+=(side==='top'||side==='left')?gap:-gap}
+        const c=k==='table'?[q[0]-45,q[1]-45,q[2]+90,q[3]+90]:q;if([...doors,...busy,...(strict?ops:[])].some(b=>hit(c,b)))continue;out.push({i,t,w,d,k,q,side,pos:p});busy.push(c);done=true;break}}}}});return out}
+function acUnits(){const out=[];D.rooms.forEach((r,i)=>{if(tileOf(r).wet)return;const sides=Object.keys(S).sort((a,b)=>(segments(i,a).some(x=>x.j<0)?0:1)-(segments(i,b).some(x=>x.j<0)?0:1));
+  for(const side of sides){const len=hz(side)?r.w:r.h,taken=[...opensOn(i,side).map(o=>[o.pos-10,o.pos+o.width+10]),...D.units.filter(u=>u.room===i+1&&u.side===side&&u.z+u.height>roomH(r)-60).map(u=>[u.pos,u.pos+u.width])];
+    for(let p=20;p<=len-110;p+=10)if(!taken.some(([a,b])=>p<b&&p+90>a)){out.push({i,side,pos:p,q:wallBox(r,side,p,90,22),h:roomH(r)-45});return}}});return out}
+function furnDraw(it,f){const[x,y,w,h]=it.q,st=`fill="#fff" stroke="#444" stroke-width="${f*.1}"`,R=(a,b,c,d,e='')=>`<rect x="${a}" y="${b}" width="${c}" height="${d}" ${e} ${st}/>`;let g=R(x,y,w,h);
+ const L=(u,v,a,b)=>{const q=wallBox({x:0,y:0,w:0,h:0},it.side,u,a,b);let X=x+u,Y=y+v,W=a,H_=b;if(it.side==='bottom')Y=y+h-v-b;if(it.side==='left'){X=x+v;Y=y+u;W=b;H_=a}if(it.side==='right'){X=x+w-v-b;Y=y+u;W=b;H_=a}return R(X,Y,W,H_,'rx="6"')};
+ if(it.k==='bed'){const n=it.w>120?2:1;for(let k=0;k<n;k++)g+=L(8+k*(it.w/n),8,it.w/n-16,35);g+=L(0,70,it.w,it.d-70)}
+ if(it.k==='sofa')g+=L(0,0,it.w,22)+L(0,22,20,it.d-22)+L(it.w-20,22,20,it.d-22)+L(20,22,(it.w-40)/3,it.d-26)+L(20+(it.w-40)/3,22,(it.w-40)/3,it.d-26)+L(20+2*(it.w-40)/3,22,(it.w-40)/3,it.d-26);
+ if(it.k==='ward')g+=`<path d="M${x} ${y}L${x+w} ${y+h}M${x+w} ${y}L${x} ${y+h}" stroke="#444" stroke-width="${f*.07}"/>`;
+ if(it.k==='table'){const hzt=hz(it.side);for(let k=0;k<3;k++)for(const e of[0,1])g+=hzt?R(x+12+k*w/3,e?y+h+5:y-40,w/3-24,35,'rx="8"'):R(e?x+w+5:x-40,y+12+k*h/3,35,h/3-24,'rx="8"')}
+ return g+txt(x+w/2,y+h/2,it.t,f*.8,'#111')+txt(x+w/2,y+h/2+f*1.1,it.w+'×'+it.d,f*.75,'#555')}
+/* finishes, fittings and bill of quantities */
+const area=cm2=>(cm2/1e4).toFixed(1);
+const wallNet=(i)=>{const r=D.rooms[i];return Math.max(0,2*(r.w+r.h)*roomH(r)-Object.keys(S).flatMap(s=>opensOn(i,s)).reduce((a,o)=>a+o.width*o.height,0))};
+function finishes(){const rows=D.rooms.map((r,i)=>{const t=tileOf(r),low=roomH(r)<H();return[r.name,t.wet?'F2':'F1',t.wet?'W2':'W1',low?'C2':'C1',area(r.w*r.h),area(wallNet(i)),(roomH(r)/100).toFixed(2)]});
+ return'<div><h3>טבלת גמרים לפי חדר</h3>'+tbl(['חדר','רצפה','קירות','תקרה','מ״ר רצפה','מ״ר קירות','גובה (מ׳)'],rows)+'<h3>מקרא קודי גמר</h3>'+tbl(['קוד','תיאור','לבחירת המזמין','אושר'],[['F1','גרניט פורצלן 80×80','דגם וגוון','☐'],['F2','אריח נגד החלקה 30×30','דגם וגוון','☐'],['W1','טיח / שפכטל וצבע','גוון וסוג צבע','☐'],['W2','חיפוי קרמיקה 20×20 לכל הגובה','דגם, גוון ורובה','☐'],['C1','תקרה קיימת, תיקונים וצבע','גוון','☐'],['C2','הנמכת גבס (ירוק בחדר רטוב) וצבע','גוון','☐']])+'</div>'}
+function fittings(){const g={};for(const u of D.units){const k=[UT[u.type],D.rooms[u.room-1].name,u.width+'×'+u.depth+'×'+u.height].join('|');g[k]=(g[k]||0)+1}
+ const rows=Object.entries(g).map(([k,n])=>{const[t,room,size]=k.split('|');return[t,room,size,n,'הוזן']});
+ D.units.forEach(u=>{const room=D.rooms[u.room-1].name;if(!tileOf(D.rooms[u.room-1]).wet)return;for(const t of u.type==='vanity'?['מראה','ברז כיור','כיור מונח']:u.type==='wc'?['מיכל הדחה סמוי ולחצן']:u.type==='bath'?['ראש מקלחת','אינטרפוץ ומזלף']:[])rows.push([t,room,'לפי ספק',1,'הצעה'])});
+ for(const x of furniture())rows.push([x.t,D.rooms[x.i].name,x.w+'×'+x.d,1,'הצעה']);
+ for(const a of acUnits())rows.push(['מזגן עילי',D.rooms[a.i].name,'לפי חישוב תפוקה',1,'הצעה']);
+ return rows.map((r,i)=>[i+1,...r,'☐'])}
+function boq(){const n=t=>D.points.filter(q=>q.type===t).length,sum=a=>a.reduce((s,v)=>s+v,0),wet=D.rooms.map((r,i)=>({r,i,w:tileOf(r).wet}));
+ const items=[['פירוק והריסה','הריסת קיר ופינוי','מ״ר',area(sum((D.demolish||[]).map(d=>d.len*H())))],['בנייה','קיר חדש (בלוק / גבס)','מ״ר',area(sum(D.points.filter(q=>q.type==='build').map(q=>Math.hypot(q.x2-q.x,q.y2-q.y)*H())))],
+  ['איטום','איטום רצפה וקירות בחדרים רטובים (עד 20 ס״מ)','מ״ר',area(sum(wet.filter(x=>x.w).map(({r})=>r.w*r.h+2*(r.w+r.h)*20)))],
+  ['ריצוף','אריחי F1 כולל 10% פחת','מ״ר',area(sum(wet.filter(x=>!x.w).map(({r})=>r.w*r.h*1.1)))],['ריצוף','אריחי F2 נגד החלקה כולל 10% פחת','מ״ר',area(sum(wet.filter(x=>x.w).map(({r})=>r.w*r.h*1.1)))],
+  ['חיפוי','קרמיקה W2 כולל 10% פחת','מ״ר',area(sum(wet.filter(x=>x.w).map(({i})=>wallNet(i)*1.1)))],['צבע','קירות W1','מ״ר',area(sum(wet.filter(x=>!x.w).map(({i})=>wallNet(i))))],
+  ['תקרה','הנמכת גבס','מ״ר',area(sum(wet.filter(({r})=>roomH(r)<H()).map(({r})=>r.w*r.h)))],['ריצוף','פנלים','מ׳',(sum(wet.filter(x=>!x.w).map(({r,i})=>2*(r.w+r.h)-sum(Object.keys(S).flatMap(s=>opensOn(i,s)).filter(o=>o.sill===0).map(o=>o.width))))/100).toFixed(1)],
+  ['חשמל','נקודת שקע','יח׳',n('sock')],['חשמל','נקודת מפסק','יח׳',n('sw')],['חשמל','נקודת תאורה','יח׳',n('light')],['חשמל','נקודת תקשורת','יח׳',n('com')],['אינסטלציה','נקודת מים (קרים / חמים)','יח׳',n('cold')+n('hot')],['אינסטלציה','נקודת ניקוז','יח׳',n('drain')],
+  ['מיזוג','נקודת מזגן עילי כולל ניקוז (הצעה)','יח׳',acUnits().length],['אלומיניום','חלונות – לפי רשימה','יח׳',D.openings.filter(o=>o.id[0]==='W').length],['דלתות','דלתות – לפי רשימה','יח׳',D.openings.filter(o=>o.id[0]==='D').length],
+  ['נגרות','ארונות מטבח (תחתונים ועליונים)','מ׳',(sum(D.units.filter(u=>u.type==='base'||u.type==='upper').map(u=>u.width))/100).toFixed(1)]];
+ return items.filter(x=>+x[3]>0).map((x,i)=>[i+1,...x,' ',' '])}
+/* what must be measured and approved before work starts */
+function checklist(){const site=D.rooms.map((r,i)=>[r.name,'אורך '+r.w+' · רוחב '+r.h+' · גובה '+roomH(r)+' · אלכסון '+Math.round(Math.hypot(r.w,r.h)),' ','☐']);
+ const appr=[['כל פריט המסומן "הצעה" (ריהוט, כלים, מזגנים, אריחים)','מזמין'],...((D.demolish||[]).length?[['הריסת קירות: לוודא שאינם נושאים','קונסטרוקטור']]:[]),['עומס, לוח חשמל והארקה','חשמלאי מוסמך'],['תפוקת מזגנים, מיקום מעבה וניקוז','טכנאי מיזוג'],['מיקום קולטנים ושיפועי ניקוז','אינסטלטור'],['פרטי איטום ובדיקת הצפה','יועץ / קבלן איטום'],['מידות נגרות אחרי חיפוי','נגר']];
+ return'<div><h3>מדידות לאימות בשטח לפני ביצוע (ס״מ)</h3>'+tbl(['חדר','מידה בתוכנית (אלכסון מחושב לחדר ישר־זווית)','נמדד בשטח','תקין'],site)+'<h3>אישורים לפני תחילת עבודה</h3>'+tbl(['נושא','באחריות','חתימה ותאריך'],appr.map(a=>[...a,' ']))+'</div>'}
 /* quantities for pricing: an estimate from the entered sizes */
 function quantities(){const m=v=>(v/1e4).toFixed(1);let F=0,P=0,T=0;const rows=D.rooms.map((r,i)=>{const h=roomH(r),ops=Object.keys(S).flatMap(s=>opensOn(i,s)),wall=Math.max(0,2*(r.w+r.h)*h-ops.reduce((s,o)=>s+o.width*o.height,0)),wet=/רחצה|שירותים/.test(r.name);F+=r.w*r.h;if(wet)T+=wall;else P+=wall;
   return[r.name,m(r.w*r.h),wet?'—':m(wall),wet?m(wall):'—',((2*(r.w+r.h)-ops.filter(o=>o.sill===0).reduce((s,o)=>s+o.width,0))/100).toFixed(1)]});
@@ -334,10 +385,12 @@ function makeSheets(){
  add('EX_0','תוכנית מצב קיים',plan({mode:'exist'}),wallKey(oldMats())+tagKey);
  if(dem)add('DEMO_0','תוכנית הריסה',plan({mode:'demolish'}),wallKey([...oldMats(),'dem']),TRADE.demo);
  add('CONS_0','תוכנית בינוי',plan({pts:b,cuts:true}),walls+tagKey,TRADE.cons);
+ add('FURN_0','תוכנית ריהוט (הצעה)',plan({mode:'furn'}),wallKey(usedMats()),['הריהוט הוא הצעה להמחשת העמדה ומעברים, אינו חלק מביצוע הקבלן.','לוודא מידות לפני רכישה.']);
  add('FF_0','תוכנית ריצוף',plan({mode:'floor'}),floorTable(),TRADE.floor);
  add('CEIL_0','תוכנית תקרה ומאור',plan({pts:ce,mode:'ceil'}),symKey(ce)+lightTable(),TRADE.ceil);
  add('ELECT_0','תוכנית חשמל ותקשורת',plan({pts:el,mode:'points'}),symKey(el),TRADE.elect);
  add('INST_0','תוכנית אינסטלציה',plan({pts:w,mode:'points'}),symKey(w),TRADE.inst);
+ add('AC_0','תוכנית מיזוג אוויר (הצעה)',plan({mode:'ac'}),wallKey(usedMats()),['מיקום עקרוני. תפוקה, צנרת, מעבה וניקוז ייקבעו על ידי טכנאי מיזוג.','לתאם עם החשמלאי נקודה ייעודית לפני סגירת קירות.']);
  add('SEC_1','חתך א–א',section('x',+D.meta.cx),'',['עובי תקרה ורצפה לפי ההנחה שהוזנה – לאימות בשטח.']);
  add('SEC_2','חתך ב–ב',section('y',+D.meta.cy),'',['עובי תקרה ורצפה לפי ההנחה שהוזנה – לאימות בשטח.']);
  /* kitchen and bathroom: enlarged plan, then one large elevation per sheet */
@@ -352,6 +405,10 @@ function makeSheets(){
  carpentry().forEach((c,k)=>{const x=carpSheet(c,k+1);add('CRP_C-'+(k+1),'נגרות – '+UT[c[0].type],x.body,x.side,['המידות לתיאום בלבד. הנגר ימדוד בשטח אחרי חיפוי ויגיש תוכנית ייצור לאישור.'])});
  add('DET_1','פרטים טיפוסיים',details(),'',['פרטים עקרוניים, ללא קנה מידה. לביצוע לפי מפרט היועץ והיצרן.']);
  add('QTY','כמויות לתמחור',quantities());
+ add('FIN_1','גמרים',finishes(),'',['הקודים מתייחסים לתוכניות ולכתב הכמויות.']);
+ const fit_=fittings();for(let k=0;k<fit_.length;k+=22)add('FIX_'+(k/22+1),'רשימת ריהוט, כלים ואביזרים',tbl(['#','פריט','חדר','מידות','כמות','מקור','אושר'],fit_.slice(k,k+22)),'',['"הוזן" = לפי נתוני המזמין. "הצעה" = לאישור המזמין.']);
+ add('BOQ_1','כתב כמויות לתמחור קבלן',tbl(['#','פרק','תיאור העבודה','יחידה','כמות','מחיר יחידה','סה״כ'],boq())+'<p>סה״כ לפני מע״מ: ______ &nbsp; מע״מ: ______ &nbsp; סה״כ: ______</p><p>הכמויות מחושבות מהמידות שהוזנו. הקבלן יאמת לפני מתן מחיר.</p>');
+ add('CHK_1','בדיקות ואישורים לפני ביצוע',checklist());
  if(img.length)add('3D','הדמיה להמחשה',`<div class="shots">${img.map(u=>`<img src="${u}" alt="הדמיית תלת ממד">`).join('')}</div>`,'',['הריהוט הנייד והגוונים להמחשה בלבד.']);
  list.unshift({id:'COVER',t:'כריכה ורשימת גיליונות',body:'',side:'',notes:[]});
  list[0].body=`<div class="cover"><h1>${esc(D.meta.proj||'פרויקט')}</h1><h2>סט תוכניות לתיאום ולתמחור</h2>${img[0]?`<img src="${img[0]}" alt="">`:''}${tbl(['#','קוד','שם הגיליון'],list.map((x,k)=>[k+1,x.id,x.t]))}</div>`;
