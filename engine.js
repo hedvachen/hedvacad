@@ -413,5 +413,5 @@ function makeSheets(){
  list.unshift({id:'COVER',t:'כריכה ורשימת גיליונות',body:'',side:'',notes:[]});
  list[0].body=`<div class="cover"><h1>${esc(D.meta.proj||'פרויקט')}</h1><h2>סט תוכניות לתיאום ולתמחור</h2>${img[0]?`<img src="${img[0]}" alt="">`:''}${tbl(['#','קוד','שם הגיליון'],list.map((x,k)=>[k+1,x.id,x.t]))}</div>`;
  $('out').innerHTML=list.map((s,k)=>{const sc=+(s.body.match(/data-sc="(\d+)"/)||[])[1]||0;s.no=k+1;s.of=list.length;
-  return`<div class="sheet"><div class="draw">${s.body}</div><aside>${s.side}${s.notes.length?'<h4>הערות לגיליון</h4><ul>'+s.notes.map(n=>`<li>${n}</li>`).join('')+'</ul>':''}<h4>הערות כלליות</h4><ul>${NOTES.map(n=>`<li>${n}</li>`).join('')}</ul>${titleBlock(s,sc,date)}</aside></div>`}).join('');
+  return`<div class="sheet" data-name="${esc(s.id+' '+s.t)}"><div class="draw">${s.body}</div><aside>${s.side}${s.notes.length?'<h4>הערות לגיליון</h4><ul>'+s.notes.map(n=>`<li>${n}</li>`).join('')+'</ul>':''}<h4>הערות כלליות</h4><ul>${NOTES.map(n=>`<li>${n}</li>`).join('')}</ul>${titleBlock(s,sc,date)}</aside></div>`}).join('');
 }
